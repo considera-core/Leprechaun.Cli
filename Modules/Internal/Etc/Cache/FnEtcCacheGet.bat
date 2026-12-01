@@ -1,44 +1,52 @@
 :: FnEtcCacheGet <Name> <Selector?>
+:: ^| FnEtcCacheGet <Key>
 :: -- Desc:
-:: --   Retrieves the value of the specified cache key.
+:: --   Retrieves the value of a cache key in O(1). The cache is a file tree under
+:: --   C:\.leprechaun\Leprechaun.Cli\cache built by Leprechaun-Index: the key
+:: --   Name[a][b] is the leaf file cache\Name\a\b.value, whose first line is the
+:: --   value. A lookup is one file read, no matter how many keys the cache holds.
 :: -- Input:
-:: --   <Name>                            The name of the cache section.
-:: --   <Selector?>                       The optional series of selectors (ex: [org][suite])
+:: --   <Name>                            The name of the cache section, or a whole key (ex: OrgIdentifier[considera]).
+:: --   <Selector?>                       The optional series of selectors (ex: [org][suite]).
 :: -- Output:
-:: --   Output_Cache_<Name>               The value of the cache key.
+:: --   Output_Cache_<Name>               The value of the cache key (may be empty).
+:: --   Output_Cache_LeafPath             The leaf file that was looked up, hit or miss.
+:: -- Exit:
+:: --   0 when the leaf exists (even when its value is empty), 1 when it does not.
 
 @ECHO OFF
+SETLOCAL EnableExtensions DisableDelayedExpansion
 
 :: INPUT
-SET "Input_Name=%~1"
-SET "Input_Selector=%~2"
+SET "Local_Name=%~1"
+SET "Local_Selector=%~2"
 
-IF NOT DEFINED Input_Name CALL FnEtcLogError %~n0 "Missing required argument <Name>" & EXIT /B 1
+IF NOT DEFINED Local_Name CALL FnEtcLogError %~n0 "Missing required argument <Name>" & EXIT /B 1
 
-:: CLEAR
-SET "Local_Cache_Key=%Input_Name%%Input_Selector%"
-SET "Local_Cache_Value="
-SET "Output_Cache_%Input_Name%="
-
-:: MAPPING(G: Key, H: Value)
-SET "Local_CachePath=%~dp0..\..\..\..\Cache\Lazy.cache"
-IF NOT EXIST "%Local_CachePath%" (
-    ECHO Leprechaun-FnEtcCacheGet[W]: Cache file not found at %Local_CachePath%, creating one now!
-    MKDIR "%~dp0..\..\..\..\Cache"
-    ECHO. > "%Local_CachePath%"
+:: A whole key passed as <Name> is split into its name and selector, so the output
+:: variable is Output_Cache_<Name> either way.
+FOR /F "tokens=1* delims=[" %%A IN ("%Local_Name%") DO (
+    SET "Local_Name=%%A"
+    IF NOT "%%B"=="" SET "Local_Selector=[%%B%Local_Selector%"
 )
-FOR /F "tokens=1,2 delims==" %%G IN (%Local_CachePath%) DO (
-    IF "%Local_Cache_Key%"=="%%G" (
-        CALL SET "Local_Cache_Value=%%H"
-        GOTO break
-    )
+
+:: PATH: Name[a][b] -> C:\.leprechaun\Leprechaun.Cli\cache\Name\a\b.value
+:: (same root as FnEtcCacheSet, FnEtcEnvGetCachePath, Leprechaun-Index and Leprechaun-Clean)
+SET "Local_Rel=%Local_Name%%Local_Selector%"
+SET "Local_Rel=%Local_Rel:][=\%"
+SET "Local_Rel=%Local_Rel:[=\%"
+SET "Local_Rel=%Local_Rel:]=%"
+FOR %%I IN ("C:\.leprechaun\Leprechaun.Cli\cache\%Local_Rel%.value") DO SET "Local_Leaf=%%~fI"
+
+:: LOOKUP
+SET "Local_Value="
+SET "Local_Code=1"
+IF EXIST "%Local_Leaf%" (
+    SET "Local_Code=0"
+    SET /P "Local_Value=" < "%Local_Leaf%"
 )
-:break
 
-IF NOT DEFINED Local_Cache_Value EXIT /B 1
-CALL SET "Output_Cache_%Input_Name%=%%Local_Cache_Value%%"
-
-:: RESET
-FOR /F "delims==" %%V IN ('SET Local_ 2^>NUL') DO SET "%%V="
-
-EXIT /B 0
+ENDLOCAL ^
+    & SET "Output_Cache_%Local_Name%=%Local_Value%" ^
+    & SET "Output_Cache_LeafPath=%Local_Leaf%" ^
+    & EXIT /B %Local_Code%

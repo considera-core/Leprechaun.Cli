@@ -1,4 +1,7 @@
 :: FnEtcResolveSuite <OrgId> <SuiteId>
+:: -- Resolves a suite in O(1) from the cache index. On a miss, an indexed suite list
+:: -- means the suite is unknown; otherwise the index is missing and FnEtcDataSuites
+:: -- warns and reads the CSV.
 :: -- Output:
 :: --   Output_Resolved_SuiteId              (SuiteCommandIdentifier) command identifier
 :: --   Output_Resolved_SuiteIdentifier      (SuiteFriendlyIdentifier) directory name
@@ -7,10 +10,9 @@
 :: --   Output_Resolved_SuiteActive          (SuiteIsActive) true or false
 :: --   Output_Resolved_SuiteOrgId           (FK) owning organization command identifier
 :: -- Dependencies:
-:: --   FnEtcDataSuites
+:: --   FnEtcCacheGet
+:: --   FnEtcDataSuites (fallback without an index)
 :: --     FnEtcResolveOrganization
-:: -- Actions (Optional):
-:: --   refresh: resolve again even when this suite is already in scope
 
 @ECHO OFF
 
@@ -22,36 +24,47 @@ IF NOT DEFINED Input_OrgId CALL FnEtcLogError %~n0 "Missing required argument <O
 IF NOT DEFINED Input_SuiteId CALL FnEtcLogError %~n0 "Missing required argument <SuiteId>" & EXIT /B 1
 
 :: CACHE
-CALL FnEtcCacheGet SuiteId "[%Input_OrgId%][%Input_SuiteId%]" || CALL FnEtcDataSuites %Input_OrgId%
-CALL FnEtcCacheGet SuiteIdentifier "[%Input_OrgId%][%Input_SuiteId%]" || CALL FnEtcDataSuites %Input_OrgId%
-CALL FnEtcCacheGet SuiteName "[%Input_OrgId%][%Input_SuiteId%]" || CALL FnEtcDataSuites %Input_OrgId%
-CALL FnEtcCacheGet SuiteRootPath "[%Input_OrgId%][%Input_SuiteId%]" || CALL FnEtcDataSuites %Input_OrgId%
-CALL FnEtcCacheGet SuiteActive "[%Input_OrgId%][%Input_SuiteId%]" || CALL FnEtcDataSuites %Input_OrgId%
+SET "Local_SuiteMiss="
+CALL FnEtcCacheGet SuiteId "[%Input_OrgId%][%Input_SuiteId%]" || SET "Local_SuiteMiss=1"
+IF NOT DEFINED Local_SuiteMiss CALL FnEtcCacheGet SuiteIdentifier "[%Input_OrgId%][%Input_SuiteId%]" || SET "Local_SuiteMiss=1"
+IF NOT DEFINED Local_SuiteMiss CALL FnEtcCacheGet SuiteName "[%Input_OrgId%][%Input_SuiteId%]" || SET "Local_SuiteMiss=1"
+IF NOT DEFINED Local_SuiteMiss CALL FnEtcCacheGet SuiteRootPath "[%Input_OrgId%][%Input_SuiteId%]" || SET "Local_SuiteMiss=1"
+IF NOT DEFINED Local_SuiteMiss CALL FnEtcCacheGet SuiteActive "[%Input_OrgId%][%Input_SuiteId%]" || SET "Local_SuiteMiss=1"
 
-IF DEFINED Output_Cache_SuiteId IF DEFINED Output_Cache_SuiteIdentifier IF DEFINED Output_Cache_SuiteName IF DEFINED Output_Cache_SuiteRootPath IF DEFINED Output_Cache_SuiteActive (
+IF NOT DEFINED Local_SuiteMiss (
     SET "Output_Resolved_SuiteId=%Output_Cache_SuiteId%"
     SET "Output_Resolved_SuiteIdentifier=%Output_Cache_SuiteIdentifier%"
     SET "Output_Resolved_SuiteName=%Output_Cache_SuiteName%"
     SET "Output_Resolved_SuiteRootPath=%Output_Cache_SuiteRootPath%"
     SET "Output_Resolved_SuiteActive=%Output_Cache_SuiteActive%"
-    SET "Output_Resolved_SuiteOrgId=%Output_Resolved_OrgId%"
+    SET "Output_Resolved_SuiteOrgId=%Input_OrgId%"
     EXIT /B 0
 )
+SET "Local_SuiteMiss="
+
+:: UNKNOWN: the suite list of this organization is indexed but this suite is not in it.
+CALL FnEtcCacheGet Suites "[%Input_OrgId%]" && (CALL FnEtcLogError %~n0 "Unknown suite %Input_SuiteId%" & EXIT /B 1)
+
+:: FALLBACK: no index, so read the suites (warns once and reads the CSV).
+CALL FnEtcDataSuites "%Input_OrgId%"
 
 :: MAPPING
+:: Indexed through %%n and delayed expansion rather than CALL SET "%%Output_...%%": a
+:: caller's FOR variable named O would be substituted into that text.
 SETLOCAL EnableDelayedExpansion
+SET "Local_SuiteId="
 SET "Local_Index=0"
-FOR %%S IN (%Output_Data_Suites%) DO (
-    IF NOT DEFINED Output_Resolved_SuiteId (
-        IF /I NOT "%Input_SuiteId%"=="%%S" (
+FOR %%x IN (%Output_Data_Suites%) DO (
+    IF NOT DEFINED Local_SuiteId (
+        IF /I NOT "%Input_SuiteId%"=="%%x" (
             SET /A Local_Index+=1
-        ) ELSE (
-            CALL SET "Local_SuiteId=%%S"
-            CALL SET "Local_SuiteIdentifier=!Output_Data_Suite%Local_Index%Identifier!"
-            CALL SET "Local_SuiteName=!Output_Data_Suite%Local_Index%Name!"
-            CALL SET "Local_SuiteRootPath=!Output_Data_Suite%Local_Index%RootPath!"
-            CALL SET "Local_SuiteActive=!Output_Data_Suite%Local_Index%Active!"
-            CALL SET "Local_SuiteOrgId=%Output_Resolved_OrgId%"
+        ) ELSE FOR %%n IN (!Local_Index!) DO (
+            SET "Local_SuiteId=%%x"
+            SET "Local_SuiteIdentifier=!Output_Data_Suite%%nIdentifier!"
+            SET "Local_SuiteName=!Output_Data_Suite%%nName!"
+            SET "Local_SuiteRootPath=!Output_Data_Suite%%nRootPath!"
+            SET "Local_SuiteActive=!Output_Data_Suite%%nActive!"
+            SET "Local_SuiteOrgId=%Input_OrgId%"
         )
     )
 )

@@ -5,7 +5,7 @@ param
     [switch] $DryRun
 )
 
-$backupDirectory = "C:\.symlinks\Leprechaun.Cli"
+$backupDirectory = "C:\.leprechaun\Leprechaun.Cli"
 
 if (-not $BackupPath)
 {

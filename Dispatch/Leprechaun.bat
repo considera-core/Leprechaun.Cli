@@ -6,6 +6,8 @@
 :: ^| leprechaun function <Submodule> <Action> -a <Arg[]>
 :: ^| leprechaun edit
 :: ^| leprechaun build
+:: ^| leprechaun index
+:: ^| leprechaun clean
 :: -- Params:
 :: --   Commands:
 :: --   ^| exec <OrgId> <SuiteId> <Module> <Action> <Flag[]> -a <Arg[]>
@@ -21,6 +23,8 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
 SET "Input_Command=%~1"
 IF /I "%Input_Command%"=="edit" CALL CODE "C:\Environments\Considera\Dev\LazyPolyRepoExpress\" & EXIT /B 0
 IF /I "%Input_Command%"=="build" CALL FnExternalBootstrapShortcuts & EXIT /B 0
+IF /I "%Input_Command%"=="index" CALL "%~dp0Leprechaun-Index.bat" & EXIT /B
+IF /I "%Input_Command%"=="clean" CALL "%~dp0Leprechaun-Clean.bat" & EXIT /B
 ECHO Unknown command: %Input_Command%
 EXIT /B 1
 

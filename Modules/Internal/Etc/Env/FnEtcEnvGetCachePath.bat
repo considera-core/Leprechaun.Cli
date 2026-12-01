@@ -1,15 +1,14 @@
 :: FnEtcEnvGetCachePath
+:: -- Output:
+:: --   Output_Env_CachePath                    (string) path to the cache index root (C:\.leprechaun\Leprechaun.Cli\cache)
+:: -- Exit:
+:: --   0 when the index exists, 1 when it has not been built yet (run Leprechaun-Index).
+:: --   The path is exported either way.
 
 @ECHO OFF
-SETLOCAL EnableExtensions EnableDelayedExpansion
 
-SET "Output_Env_CachePath=%~dp0..\..\..\..\Cache\Lazy.cache"
+:: Same root as FnEtcCacheGet, FnEtcCacheSet, Leprechaun-Index and Leprechaun-Clean.
+SET "Output_Env_CachePath=C:\.leprechaun\Leprechaun.Cli\cache"
 
-IF NOT EXIST "%Output_Env_CachePath%" (
-    CALL FnEtcLogError FnEtcEnvGetCachePath "CachePath file not found at %Output_Env_CachePath%"
-    SET "Output_Env_CachePath="
-    EXIT /B 1
-)
-
-ENDLOCAL & SET "Output_Env_CachePath=%Output_Env_CachePath%"
+IF NOT EXIST "%Output_Env_CachePath%" EXIT /B 1
 EXIT /B 0

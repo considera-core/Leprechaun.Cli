@@ -6,37 +6,35 @@ param
 
 $ErrorActionPreference = "Stop"
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin)
-{
-    Write-Host "Leprechaun-Install: FAILED! Administrator privileges are required (needed to create symbolic links)."
-    Write-Host "Leprechaun-Install: Re-run this script from an elevated PowerShell prompt."
-    exit 1
-}
+# The install root holds the generated shortcuts (bin), the cache index (cache) and the PATH backups.
+# The build writes bin straight here, so no symbolic links (and no elevation) are needed.
+# Same root as FnExternalBootstrapShortcuts, Leprechaun-Clean and the cache functions.
+$installPath = "C:\.leprechaun\Leprechaun.Cli"
+$binPath = Join-Path $installPath "bin"
+$userPathBackupPath = Join-Path $installPath ("Backup_User_PATH_{0}.txt" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
 
-$repoRoot = Split-Path $PSScriptRoot -Parent
-$symbolicLinkPath = "C:\.symlinks\Leprechaun.Cli"
-$userPathBackupPath = Join-Path $symbolicLinkPath ("Backup_User_PATH_{0}.txt" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
-
-Write-Host "Leprechaun-Install: Installing Leprechaun CLI"
-
-Write-Host "Leprechaun-Install: Building Leprechaun CLI firstly"
-& "$PSScriptRoot\Leprechaun-Build.ps1" -DryRun:$DryRun
-Write-Host "Leprechaun-Install: Build complete"
-
-Write-Host "Leprechaun-Install: Placing symbolic links for Leprechaun CLI in $symbolicLinkPath"
-if (-not (Test-Path $symbolicLinkPath))
+Write-Host "Leprechaun-Install: Installing Leprechaun CLI into $installPath"
+if (-not (Test-Path $installPath))
 {
     if ($DryRun)
     {
-        Write-Host "Leprechaun-Install: [DRY] Would create directory at $symbolicLinkPath"
+        Write-Host "Leprechaun-Install: [DRY] Would create directory at $installPath"
     }
     else
     {
-        New-Item -ItemType Directory -Path $symbolicLinkPath | Out-Null
-        Write-Host "Leprechaun-Install: Created directory at $symbolicLinkPath"
+        New-Item -ItemType Directory -Path $installPath | Out-Null
+        Write-Host "Leprechaun-Install: Created directory at $installPath"
     }
 }
+
+Write-Host "Leprechaun-Install: Building Leprechaun CLI into $binPath"
+& "$PSScriptRoot\Leprechaun-Build.ps1" -DryRun:$DryRun
+if (-not $DryRun -and -not (Test-Path -Path $binPath -PathType Container))
+{
+    Write-Host "Leprechaun-Install: FAILED! The build did not create $binPath"
+    exit 1
+}
+Write-Host "Leprechaun-Install: Build complete"
 
 Write-Host "Leprechaun-Install: Backing up PATH"
 $currentPath = [System.Environment]::GetEnvironmentVariable("PATH", [System.EnvironmentVariableTarget]::User)
@@ -50,13 +48,8 @@ else
     Write-Host "Leprechaun-Install: Backed up PATH to $userPathBackupPath"
 }
 
-Write-Host "Leprechaun-Install: Actuating symbolic links"
-if (-not (& "$PSScriptRoot\Leprechaun-MakeSym.ps1" -LinkPath (Join-Path $symbolicLinkPath "Bin") -TargetPath (Join-Path $repoRoot "Bin") -DryRun:$DryRun))
-{
-    Write-Host "Leprechaun-Install: FAILED! Could not create symbolic link (are you running elevated?)"
-    exit 1
-}
-& "$PSScriptRoot\Leprechaun-AddAndRebuildPath.ps1" -LinkPath (Join-Path $symbolicLinkPath "Bin") -DryRun:$DryRun
+Write-Host "Leprechaun-Install: Adding $binPath to user PATH"
+& "$PSScriptRoot\Leprechaun-AddAndRebuildPath.ps1" -LinkPath $binPath -DryRun:$DryRun
 
 if ($DryRun)
 {
