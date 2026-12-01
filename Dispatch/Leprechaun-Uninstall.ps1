@@ -6,17 +6,10 @@ param
 
 $ErrorActionPreference = "Stop"
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin)
-{
-    Write-Host "Leprechaun-Uninstall: FAILED! Administrator privileges are required (needed to remove symbolic links)."
-    Write-Host "Leprechaun-Uninstall: Re-run this script from an elevated PowerShell prompt."
-    exit 1
-}
-
-$symbolicLinkPath = "C:\.symlinks\Leprechaun.Cli"
-$binLinkPath = Join-Path $symbolicLinkPath "Bin"
-$userPathBackupPath = Join-Path $symbolicLinkPath ("Backup_User_PATH_PreUninstall_{0}.txt" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
+# Same root as Leprechaun-Install, FnExternalBootstrapShortcuts, Leprechaun-Clean and the cache functions.
+$installPath = "C:\.leprechaun\Leprechaun.Cli"
+$binPath = Join-Path $installPath "bin"
+$userPathBackupPath = Join-Path $installPath ("Backup_User_PATH_PreUninstall_{0}.txt" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
 
 Write-Host "Leprechaun-Uninstall: Uninstalling Leprechaun CLI"
 
@@ -26,24 +19,32 @@ if ($DryRun)
 {
     Write-Host "Leprechaun-Uninstall: [DRY] Would back up PATH to $userPathBackupPath"
 }
-elseif (Test-Path $symbolicLinkPath)
+elseif (Test-Path $installPath)
 {
     Set-Content -Path $userPathBackupPath -Value $currentPath
     Write-Host "Leprechaun-Uninstall: Backed up PATH to $userPathBackupPath"
 }
 else
 {
-    Write-Host "Leprechaun-Uninstall: Skipping PATH backup as $symbolicLinkPath does not exist"
+    Write-Host "Leprechaun-Uninstall: Skipping PATH backup as $installPath does not exist"
 }
 
-# PATH first, so a failure removing the link never leaves PATH pointing at nothing silently
-& "$PSScriptRoot\Leprechaun-RemoveAndRebuildPath.ps1" -LinkPath $binLinkPath -DryRun:$DryRun
+# PATH first, so a failure removing bin never leaves PATH pointing at nothing silently
+& "$PSScriptRoot\Leprechaun-RemoveAndRebuildPath.ps1" -LinkPath $binPath -DryRun:$DryRun
 
-Write-Host "Leprechaun-Uninstall: Removing symbolic links"
-if (-not (& "$PSScriptRoot\Leprechaun-RemoveSym.ps1" -LinkPath $binLinkPath -DryRun:$DryRun))
+Write-Host "Leprechaun-Uninstall: Removing the generated shortcuts and the cache"
+if ($DryRun)
 {
-    Write-Host "Leprechaun-Uninstall: FAILED! Could not remove symbolic link at $binLinkPath"
-    exit 1
+    Write-Host "Leprechaun-Uninstall: [DRY] Would run Leprechaun-Clean (removes $binPath and $(Join-Path $installPath 'cache'))"
+}
+else
+{
+    & "$PSScriptRoot\Leprechaun-Clean.bat"
+    if ($LASTEXITCODE -ne 0)
+    {
+        Write-Host "Leprechaun-Uninstall: FAILED! Leprechaun-Clean could not remove the generated files"
+        exit 1
+    }
 }
 
 if ($DryRun)
@@ -79,4 +80,4 @@ if ($failed)
 }
 
 Write-Host "Leprechaun-Uninstall: Uninstall complete. Restart other terminals to pick up the PATH change"
-Write-Host "Leprechaun-Uninstall: PATH backups remain in $symbolicLinkPath"
+Write-Host "Leprechaun-Uninstall: PATH backups remain in $installPath"

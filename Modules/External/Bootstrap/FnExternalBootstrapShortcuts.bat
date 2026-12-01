@@ -1,11 +1,14 @@
 :: FnExternalBootstrapShortcuts [--clean] [-v]
-:: -- Regenerates <root>\Bin as one flat directory holding a forwarder for every
-:: -- batch (.bat) and PowerShell (.ps1) script in the Dispatch and Modules trees.
-:: -- A .ps1 gets a .ps1 forwarder, so PowerShell resolves it by name off PATH
-:: -- while cmd.exe resolves the .bat ones; a .bat and a .ps1 may share a name.
-:: -- Add Bin to PATH and the
-:: -- whole command surface resolves by name from anywhere, replacing the
-:: -- per-directory symlinks install.ps1 pushes onto PATH today.
+:: -- Regenerates C:\.leprechaun\Leprechaun.Cli\bin as one flat directory holding a
+:: -- forwarder for every batch (.bat) and PowerShell (.ps1) script in the Dispatch
+:: -- and Modules trees. A .ps1 gets a .ps1 forwarder, so PowerShell resolves it by
+:: -- name off PATH while cmd.exe resolves the .bat ones; a .bat and a .ps1 may
+:: -- share a name. Leprechaun-Install puts bin on the user PATH, and the whole
+:: -- command surface resolves by name from anywhere.
+:: --
+:: -- Older installs made bin a symbolic link to <root>\Bin. When bin is still a
+:: -- link it is removed (the link only, never its target) and recreated as a
+:: -- real directory, so the next build migrates the install in place.
 :: --
 :: -- The namespace is the script's base name, which already encodes it by the
 :: -- Naming convention in Docs.md (Fn + Module + Action, PascalCase). The root
@@ -39,7 +42,8 @@ SETLOCAL EnableExtensions
 :: rest of the arguments and %~dp0 stops naming this script after the first one.
 :: <root>\Modules\External\Bootstrap\ -> <root>
 FOR %%I IN ("%~dp0..\..\..") DO SET "SC_ROOT=%%~fI"
-SET "SC_BIN=%SC_ROOT%\Bin"
+:: Same install root as Leprechaun-Install, Leprechaun-Clean and the cache functions.
+SET "SC_BIN=C:\.leprechaun\Leprechaun.Cli\bin"
 
 SET "SC_CLEAN=0"
 SET "SC_VERBOSE=0"
@@ -63,6 +67,19 @@ IF NOT EXIST "%SC_ROOT%\Dispatch" (
 IF NOT EXIST "%SC_ROOT%\Modules" (
     ECHO LeprechaunCLI:FnExternalBootstrapShortcuts[E]: Modules directory not found at %SC_ROOT%\Modules
     EXIT /B 1
+)
+
+:: A legacy symbolic link (attribute "l") is removed so bin becomes a real directory.
+:: RD without /S on a link deletes the link itself and leaves its target untouched.
+SET "SC_ATTR="
+IF EXIST "%SC_BIN%" FOR %%A IN ("%SC_BIN%") DO SET "SC_ATTR=%%~aA"
+IF DEFINED SC_ATTR IF "%SC_ATTR:~8,1%"=="l" (
+    RD "%SC_BIN%"
+    IF EXIST "%SC_BIN%" (
+        ECHO LeprechaunCLI:FnExternalBootstrapShortcuts[E]: could not remove the legacy link at %SC_BIN%
+        EXIT /B 1
+    )
+    ECHO LeprechaunCLI:FnExternalBootstrapShortcuts[I]: removed the legacy link at %SC_BIN%
 )
 
 IF NOT EXIST "%SC_BIN%" MD "%SC_BIN%"

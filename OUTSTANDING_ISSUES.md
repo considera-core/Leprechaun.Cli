@@ -10,9 +10,11 @@ Known problems and loose ends in Leprechaun.Cli, Leprechaun.Gui and Leprechaun.B
 - **Resolvers and data readers clobber the caller's inputs.** `FnEtcResolve*` and `FnEtcData*` have no `SETLOCAL` and
   `SET Input_OrgId/Input_SuiteId/Input_ProjectId` themselves. Harmless when the values match, but `FnEtcRouter` has to
   reset them after each call. Cleaner: give them `SETLOCAL` and export only `Output_*` through `ENDLOCAL & SET`.
-- **Stale `Output_Resolved_*` breaks lookups.** `FnEtcResolveSuite` skips its mapping loop while
-  `Output_Resolved_SuiteId` is already defined, so a second resolve in the same scope can report a real suite as unknown
-  when the cache misses. `FnEtcResolveProject` checks a local and is fine.
+- **FOR variables leak into called scripts.** A `FOR` variable stays visible inside the `FOR` bodies of every script
+  called from its loop. The data readers' CSV loops use `CALL SET "...=%%Output_...%%"`, which reads as `%Output...` by
+  the time the variable is substituted, so a caller looping with `%%O` (or `%%L`) corrupts their output.
+  `Leprechaun-Index` loops with `%%x/%%y/%%z` and the resolvers map through `%%n` for this reason, but
+  `FnEtcForEachOrganization` still loops with `%%O`.
 - **`FnEtcFlags` expands wildcards.** It loops `FOR %%T IN (%*)`, so an argument with `*` or `?` is matched against
   files. `FnAwsCloudFrontInvalidate` therefore always invalidates `/*` and takes no paths.
 - **A project-shaped argument is always taken as the project.** From a suite entry, the first argument after the action
@@ -39,7 +41,14 @@ Known problems and loose ends in Leprechaun.Cli, Leprechaun.Gui and Leprechaun.B
   `FnEtcResolveSuite`/`FnEtcResolveProject` without the OrgId/SuiteId they need.
 - Git tracks both `config/` (lazy.default/static) and `Config/Lazy.config`. They are one folder on Windows, two on a
   case-sensitive checkout.
-- `Lazy.cache` can hold a bare `=` line (from `ECHO. >` when the cache is created). Harmless; the BFF skips it.
+- The cache is now a file tree under `C:\.leprechaun\Leprechaun.Cli\cache` built by `leprechaun index` (key
+  `Name[a][b]` is the leaf `cache\Name\a\b.value`), and the shortcuts are built into `C:\.leprechaun\Leprechaun.Cli\bin`.
+  That root is hard coded in FnEtcCacheGet/Set, FnEtcEnvGetCachePath, FnExternalBootstrapShortcuts, Leprechaun-Index,
+  Leprechaun-Clean, Leprechaun-Install/Uninstall and Leprechaun-RestorePath.
+- The BFF's `/cache` endpoints still read and write the old `<repo>\Cache\Lazy.cache`, which
+  the CLI no longer uses.
+- Without an index, every data reader warns and falls back to its CSV, and nested readers each warn, so one command
+  can print the same warning several times.
 - Fixed while working, worth knowing: `FnEtcCacheGet` used to clear every `Local_*` variable in its caller, which
   silently emptied values that callers set before resolving. And `FnEtcResolveOrganization/Suite/Project` read their
   row with `%Local_Index%` inside a `FOR` block, which is always `0`, so on a cache miss every lookup returned the first

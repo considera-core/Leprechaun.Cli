@@ -6,8 +6,8 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
 :: [Param(SuiteId, string, required)]
 :: [Param(ProjectId, string, required)]
 :: [Param(Flags, list, optional)]
+:: [Flag(--away, Run away from the current directory)]
 :: [Flag(--help, Show help information)]
-:: [Flag(--here, Run in the current directory)]
 :: [Level(Project)]
 
 :CONSTRUCTOR
@@ -25,13 +25,15 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
     IF ERRORLEVEL 1 (
         ECHO "Usage: FnGitBranch <OrgId> <SuiteId> <ProjectId> [Flags]"
         ECHO "Flags:"
-        ECHO "  --here      Run in the current directory"
+        ECHO "  --away      Run away from the current directory"
         ECHO "  --help      Show help information"
         VER >NUL
         GOTO :DESTRUCTOR
     )
-    CALL FnEtcFlagsContains --here
+    CALL FnEtcFlagsContains --away
     IF ERRORLEVEL 1 (
+        CALL FnEtcRunInNewTab "FnGitBranch %Input_OrgId% %Input_SuiteId% %Input_ProjectId% !Output_FnEtcFlags_Args! --here"
+    ) ELSE (
         CALL FnEtcResolveOrganization "%Input_OrgId%"
         CALL FnEtcResolveSuite "%Input_OrgId%" "%Input_SuiteId%"
         CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
@@ -39,8 +41,6 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project path" & GOTO :DESTRUCTOR
         CALL FnEtcLogInfo %~n0 "Current branch of %Input_SuiteId%/%Input_ProjectId%"
         git -C "!Output_Resolved_ProjectPath!" branch --show-current
-    ) ELSE (
-        CALL FnEtcRunInNewTab "FnGitBranch %Input_OrgId% %Input_SuiteId% %Input_ProjectId% !Output_FnEtcFlags_Args! --here"
     )
 
 :DESTRUCTOR

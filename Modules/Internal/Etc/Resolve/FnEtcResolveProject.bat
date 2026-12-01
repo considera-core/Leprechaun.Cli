@@ -1,15 +1,17 @@
 :: FnEtcResolveProject <OrgId> <SuiteId> <ProjectId>
+:: -- Resolves a project in O(1) from the cache index. On a miss, an indexed project list
+:: -- means the project is unknown; otherwise the index is missing and FnEtcDataProjects
+:: -- warns and reads the CSV.
 :: -- Output:
 :: --   Output_Resolved_ProjectId            (ProjectIdentifier) command identifier
 :: --   Output_Resolved_ProjectIdentifier    (ProjectFriendlyIdentifier) directory name
 :: --   Output_Resolved_ProjectFrameworkId   (ProjectFrameworkIdentifier) framework identifier
 :: --   Output_Resolved_ProjectName          (ProjectFriendlyName) friendly name
 :: --   Output_Resolved_ProjectType          (ProjectType) Server, Client or Misc
-:: --   Output_Resolved_ProjectRootPath      (RootPath) absolute path to the project root
+:: --   Output_Resolved_ProjectDescription   (ProjectDescription) description of the project
+:: --   Output_Resolved_ProjectRootPath      (RootPath) path to the project root, relative to the suite
+:: --   Output_Resolved_ProjectHomeBranch    (ProjectHomeBranch) home branch
 :: --   Output_Resolved_ProjectIsExternal    (IsExternal) true or false
-:: --   Output_Resolved_ProjectDataPath      (Computed) absolute path to this project's data directory
-:: --   Output_Resolved_ProjectSuiteId       (FK) owning suite command identifier
-:: --   Output_Resolved_ProjectOrgId         (FK) owning organization command identifier
 
 @ECHO OFF
 
@@ -23,46 +25,53 @@ IF NOT DEFINED Input_SuiteId CALL FnEtcLogError %~n0 "Missing required argument 
 IF NOT DEFINED Input_ProjectId CALL FnEtcLogError %~n0 "Missing required argument <ProjectId>" & EXIT /B 1
 
 :: CACHE
-CALL FnEtcCacheGet ProjectId "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectIdentifier "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectFrameworkId "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectName "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectType "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectDescription "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectRootPath "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectHomeBranch "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
-CALL FnEtcCacheGet ProjectIsExternal "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]" || CALL FnEtcDataProjects %Input_OrgId% %Input_SuiteId%
+SET "Local_ProjectMiss="
+SET "Local_ProjectSelector=[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]"
+FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal) DO (
+    IF NOT DEFINED Local_ProjectMiss CALL FnEtcCacheGet Project%%F "%Local_ProjectSelector%" || SET "Local_ProjectMiss=1"
+)
+SET "Local_ProjectSelector="
 
-IF DEFINED Output_Cache_ProjectId IF DEFINED Output_Cache_ProjectIdentifier IF DEFINED Output_Cache_ProjectFrameworkId IF DEFINED Output_Cache_ProjectName IF DEFINED Output_Cache_ProjectType IF DEFINED Output_Cache_ProjectDescription IF DEFINED Output_Cache_ProjectRootPath IF DEFINED Output_Cache_ProjectHomeBranch IF DEFINED Output_Cache_ProjectIsExternal (
-    CALL SET "Output_Resolved_ProjectId=%Output_Cache_ProjectId%"
-    CALL SET "Output_Resolved_ProjectIdentifier=%Output_Cache_ProjectIdentifier%"
-    CALL SET "Output_Resolved_ProjectFrameworkId=%Output_Cache_ProjectFrameworkId%"
-    CALL SET "Output_Resolved_ProjectName=%Output_Cache_ProjectName%"
-    CALL SET "Output_Resolved_ProjectType=%Output_Cache_ProjectType%"
-    CALL SET "Output_Resolved_ProjectDescription=%Output_Cache_ProjectDescription%"
-    CALL SET "Output_Resolved_ProjectRootPath=%Output_Cache_ProjectRootPath%"
-    CALL SET "Output_Resolved_ProjectHomeBranch=%Output_Cache_ProjectHomeBranch%"
-    CALL SET "Output_Resolved_ProjectIsExternal=%Output_Cache_ProjectIsExternal%"
+IF NOT DEFINED Local_ProjectMiss (
+    SET "Output_Resolved_ProjectId=%Output_Cache_ProjectId%"
+    SET "Output_Resolved_ProjectIdentifier=%Output_Cache_ProjectIdentifier%"
+    SET "Output_Resolved_ProjectFrameworkId=%Output_Cache_ProjectFrameworkId%"
+    SET "Output_Resolved_ProjectName=%Output_Cache_ProjectName%"
+    SET "Output_Resolved_ProjectType=%Output_Cache_ProjectType%"
+    SET "Output_Resolved_ProjectDescription=%Output_Cache_ProjectDescription%"
+    SET "Output_Resolved_ProjectRootPath=%Output_Cache_ProjectRootPath%"
+    SET "Output_Resolved_ProjectHomeBranch=%Output_Cache_ProjectHomeBranch%"
+    SET "Output_Resolved_ProjectIsExternal=%Output_Cache_ProjectIsExternal%"
     EXIT /B 0
 )
+SET "Local_ProjectMiss="
+
+:: UNKNOWN: the project list of this suite is indexed but this project is not in it.
+CALL FnEtcCacheGet Projects "[%Input_OrgId%][%Input_SuiteId%]" && (CALL FnEtcLogError %~n0 "Unknown project %Input_ProjectId%" & EXIT /B 1)
+
+:: FALLBACK: no index, so read the projects (warns once and reads the CSV).
+CALL FnEtcDataProjects "%Input_OrgId%" "%Input_SuiteId%"
 
 :: MAPPING
+:: Indexed through %%n and delayed expansion rather than CALL SET "%%Output_...%%": a
+:: caller's FOR variable named O would be substituted into that text.
 SETLOCAL EnableDelayedExpansion
+SET "Local_ProjectId="
 SET "Local_Index=0"
-FOR %%P IN (%Output_Data_Projects%) DO (
+FOR %%x IN (%Output_Data_Projects%) DO (
     IF NOT DEFINED Local_ProjectId (
-        IF /I NOT "%Input_ProjectId%"=="%%P" (
+        IF /I NOT "%Input_ProjectId%"=="%%x" (
             SET /A Local_Index+=1
-        ) ELSE (
-            CALL SET "Local_ProjectId=%%P"
-            CALL SET "Local_ProjectIdentifier=%%Output_Data_Project!Local_Index!Identifier%%"
-            CALL SET "Local_ProjectFrameworkId=%%Output_Data_Project!Local_Index!FrameworkId%%"
-            CALL SET "Local_ProjectName=%%Output_Data_Project!Local_Index!Name%%"
-            CALL SET "Local_ProjectType=%%Output_Data_Project!Local_Index!Type%%"
-            CALL SET "Local_ProjectDescription=%%Output_Data_Project!Local_Index!Description%%"
-            CALL SET "Local_ProjectHomeBranch=%%Output_Data_Project!Local_Index!HomeBranch%%"
-            CALL SET "Local_ProjectIsExternal=%%Output_Data_Project!Local_Index!IsExternal%%"
-            CALL SET "Local_ProjectRootPath=%%Output_Data_Project!Local_Index!RootPath%%"
+        ) ELSE FOR %%n IN (!Local_Index!) DO (
+            SET "Local_ProjectId=%%x"
+            SET "Local_ProjectIdentifier=!Output_Data_Project%%nIdentifier!"
+            SET "Local_ProjectFrameworkId=!Output_Data_Project%%nFrameworkId!"
+            SET "Local_ProjectName=!Output_Data_Project%%nName!"
+            SET "Local_ProjectType=!Output_Data_Project%%nType!"
+            SET "Local_ProjectDescription=!Output_Data_Project%%nDescription!"
+            SET "Local_ProjectHomeBranch=!Output_Data_Project%%nHomeBranch!"
+            SET "Local_ProjectIsExternal=!Output_Data_Project%%nIsExternal!"
+            SET "Local_ProjectRootPath=!Output_Data_Project%%nRootPath!"
         )
     )
 )

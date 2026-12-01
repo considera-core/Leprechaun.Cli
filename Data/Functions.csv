@@ -40,8 +40,9 @@ FnNugetBump,Nuget,Bump,Project,Bumps a PackageReference to the newest feed versi
 FnNugetApply,Nuget,Apply,Root,PowerShell helper that rewrites a PackageReference version
 FnNugetResolve,Nuget,Resolve,Root,PowerShell helper that looks up the newest feed version
 FnExternalBootstrapShortcuts,External,BootstrapShortcuts,Root,Regenerates the Bin forwarders
-FnEtcCacheGet,Etc,CacheGet,Root,Reads a cache key
-FnEtcCacheSet,Etc,CacheSet,Root,Writes a cache key
+FnEtcCacheGet,Etc,CacheGet,Root,Reads a cache key from its leaf in the cache index (O(1))
+FnEtcCacheSet,Etc,CacheSet,Root,Writes a cache key to its leaf in the cache index
+FnEtcCacheMiss,Etc,CacheMiss,Root,Warns that a data reader missed the cache index and reads its CSV instead
 FnEtcConfigGet,Etc,ConfigGet,Root,Reads a config key
 FnEtcConfigSet,Etc,ConfigSet,Root,Writes a config key
 FnEtcDataFunctions,Etc,DataFunctions,Root,Reads Functions.csv
@@ -60,7 +61,7 @@ FnEtcDispatchOrganization,Etc,DispatchOrganization,Root,Dispatches a function ac
 FnEtcDispatchSuite,Etc,DispatchSuite,Root,Dispatches a function across a suite down to its level
 FnEtcDispatchProject,Etc,DispatchProject,Root,Dispatches a function to one project
 FnEtcRouter,Etc,Router,Root,Parses an organization or suite entry and dispatches by function level
-FnEtcEnvGetCachePath,Etc,EnvGetCachePath,Root,Resolves the cache file path
+FnEtcEnvGetCachePath,Etc,EnvGetCachePath,Root,Resolves the cache index directory path
 FnEtcEnvGetConfigPath,Etc,EnvGetConfigPath,Root,Resolves the config file path
 FnEtcEnvGetDataPath,Etc,EnvGetDataPath,Root,Resolves the Data directory path
 FnEtcEnvGetRootRepoPath,Etc,EnvGetRootRepoPath,Root,Resolves the repository root path

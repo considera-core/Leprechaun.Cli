@@ -1,5 +1,7 @@
 :: FnEtcResolveFunction <Module> <Action>
-:: -- Looks up the function for a module and action in Data\Functions.csv.
+:: -- Looks up the function for a module and action in O(1) through the cache index
+:: -- (FunctionName[<Module>][<Action>]). Without an index, FnEtcDataFunctions warns and
+:: -- the function is found by scanning Data\Functions.csv.
 
 @ECHO OFF
 SETLOCAL EnableExtensions EnableDelayedExpansion
@@ -26,7 +28,25 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
     IF NOT DEFINED Input_Module SET "Local_Error=Missing required parameter: Module" & GOTO :DESTRUCTOR
     IF NOT DEFINED Input_Action SET "Local_Error=Missing required parameter: Action" & GOTO :DESTRUCTOR
 
-:FUNCTION
+:CACHE
+    CALL FnEtcCacheGet FunctionName "[%Input_Module%][%Input_Action%]" || GOTO :UNKNOWN
+    SET "Local_Name=!Output_Cache_FunctionName!"
+    CALL FnEtcCacheGet FunctionModule "[!Local_Name!]" || GOTO :FALLBACK
+    CALL FnEtcCacheGet FunctionAction "[!Local_Name!]" || GOTO :FALLBACK
+    CALL FnEtcCacheGet FunctionLevel "[!Local_Name!]" || GOTO :FALLBACK
+    CALL FnEtcCacheGet FunctionDescription "[!Local_Name!]" || GOTO :FALLBACK
+    SET "Local_Module=!Output_Cache_FunctionModule!"
+    SET "Local_Action=!Output_Cache_FunctionAction!"
+    SET "Local_Level=!Output_Cache_FunctionLevel!"
+    SET "Local_Description=!Output_Cache_FunctionDescription!"
+    GOTO :DESTRUCTOR
+
+:UNKNOWN
+    REM An indexed function list without this module and action means there is no such function.
+    CALL FnEtcCacheGet Functions && (SET "Local_Error=No function for module %Input_Module% and action %Input_Action% in Functions.csv" & GOTO :DESTRUCTOR)
+
+:FALLBACK
+    SET "Local_Name="
     CALL FnEtcDataFunctions
     IF NOT DEFINED Output_Data_FunctionsCount SET "Local_Error=Failed to read Functions.csv" & GOTO :DESTRUCTOR
     SET /A "Local_Last=Output_Data_FunctionsCount-1"

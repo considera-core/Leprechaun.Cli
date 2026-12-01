@@ -32,7 +32,7 @@ git clone https://github.com/considera-core/Leprechaun.Cli.git
 
 ## 2. Installation
 
-Installing will set up the necessary environment variables, add the `.\Bin` and `.\Dispatch` directories to your PATH, and run the build command.
+Installing will run the build command and add `C:\.leprechaun\Leprechaun.Cli\bin` to your user PATH. Everything generated lives under `C:\.leprechaun\Leprechaun.Cli`: the command shortcuts in `bin`, the cache index in `cache`, and backups of your PATH. No symbolic links or administrator rights are needed.
 
 ```powershell
 & .\Dispatch\Leprechaun-Install.ps1
@@ -47,7 +47,7 @@ See the documentation for your shell on how to refresh the environment variables
 
 ## 4. Building
 
-The `build` command will generate all of your command aliases under the `.\Bin` directory. This should be in your User PATH.
+The `build` command will generate all of your command aliases under `C:\.leprechaun\Leprechaun.Cli\bin`. This should be in your User PATH.
 
 ```powershell
 leprechaun build
@@ -75,4 +75,38 @@ Or directly:
 ```
 ```bat
 & .\Dispatch\Leprechaun-Edit.bat
+```
+
+## 6. Indexing
+
+The `index` command will generate the cache index for the repository.
+
+Every value in the CSVs under `.\Data` becomes a leaf file under `C:\.leprechaun\Leprechaun.Cli\cache`: the cache key `Name[a][b]` is stored in `cache\Name\a\b.value`, so a lookup is one file read (O(1)) no matter how much data there is. The index is rebuilt from scratch each time, so rerun it after editing anything under `.\Data`. Without an index, commands still work from the CSVs but warn that an index is necessary.
+
+```powershell
+leprechaun index
+```
+
+Or directly:
+```powershell
+& .\Dispatch\Leprechaun-Index.ps1
+```
+```bat
+& .\Dispatch\Leprechaun-Index.bat
+```
+
+## 7. Cleaning
+
+The `clean` command will remove the generated cache and build artifacts.
+
+```powershell
+leprechaun clean
+```
+
+Or directly:
+```powershell
+& .\Dispatch\Leprechaun-Clean.ps1
+```
+```bat
+& .\Dispatch\Leprechaun-Clean.bat
 ```
