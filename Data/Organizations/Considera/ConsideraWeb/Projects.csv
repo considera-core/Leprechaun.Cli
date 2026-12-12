@@ -1,8 +1,10 @@
-ProjectIdentifier,ProjectFriendlyIdentifier,ProjectFrameworkIdentifier,ProjectFriendlyName,ProjectType,ProjectDescription,ProjectRootPath,ProjectHomeBranch,IsExternal,NgLaunchScript,NgInstallScript,NgTestScript
-beta,BetaPortal,ng,AngularBetaPortal,Client,Angular Frontend for ConsideraWeb Beta Portal,ConsideraWeb.Ng.BetaPortal,master,false,root-run,root-install,root-test
-extensions,AngularExtensions,ng,AngularExtensions,Client,Angular Frontend for ConsideraWeb Extensions,ConsideraWeb.Extensions,master,false,root-run,root-install,root-test
-music,MusicPortal,ng,AngularMusicPortal,Client,Angular Frontend for ConsideraWeb Music Portal,ConsideraWeb.Ng.MusicPortal,master,false,root-run,root-install,root-test
-cli,Cli,NULL,BatchCli,Misc,Legacy CLI for ConsideraWeb,ConsideraWeb.Cli,master,true,,,
-proxy,Proxy,caddy,BatchProxy,Misc,Proxy Store for ConsideraWeb,ConsideraWeb.Proxy,master,true,,,
-leprechaun-gui,Leprechaun.Gui,ng,LeprechaunGui,Client,Angular GUI for Leprechaun.Cli,../ConsideraCore/Leprechaun.Gui,master,false,root-run,root-install,root-test
-leprechaun-bff,Leprechaun.Bff,dotnet,LeprechaunBff,Server,ASP.NET BFF that runs Leprechaun.Cli commands for the GUI,../ConsideraCore/Leprechaun.Bff,master,false,,,
+ProjectIdentifier,ProjectFriendlyIdentifier,ProjectFrameworkIdentifier,ProjectFriendlyName,ProjectType,ProjectDescription,ProjectRootPath,ProjectHomeBranch,IsExternal,AwsProfile,NgLaunchScript,NgInstallScript,NgTestScript
+beta,BetaPortal,ng,AngularBetaPortal,Client,Angular Frontend for ConsideraWeb Beta Portal,ConsideraWeb.Ng.BetaPortal,master,false,NULL,root-run,root-install,root-test
+extensions,AngularExtensions,ng,AngularExtensions,Client,Angular Frontend for ConsideraWeb Extensions,ConsideraWeb.Ng.Extensions,master,false,NULL,root-run,root-install,root-test
+extensions-library,ExtensionsLibrary,ng,AngularExtensionsLibrary,Client,Angular Frontend for ConsideraWeb Extensions Library,ConsideraWeb.Ng.ExtensionsLibrary,master,false,NULL,root-run,root-install,root-test
+music,MusicPortal,ng,AngularMusicPortal,Client,Angular Frontend for ConsideraWeb Music Portal,ConsideraWeb.Ng.MusicPortal,master,false,NULL,root-run,root-install,root-test
+release,ReleasePortal,ng,AngularReleasePortal,Client,Angular Frontend for ConsideraWeb Release Portal,ConsideraWeb.Ng.ReleasePortal,main,false,NULL,root-run,root-install,root-test
+cli,Cli,NULL,BatchCli,Misc,Legacy CLI for ConsideraWeb,ConsideraWeb.Cli,master,true,NULL,,,
+proxy,Proxy,caddy,BatchProxy,Misc,Proxy Store for ConsideraWeb,ConsideraWeb.Proxy,master,true,NULL,,,
+aws,AwsCloudFormation,dotnet,AwsCloudFormation,Server,ASP.NET Project,ConsideraWeb.Aws.CloudFormation,master,false,consideraweb-prod,,,
+actions,Actions,NULL,ActionsWorkflows,Misc,GitHub Actions Common,ConsideraWeb.Actions,master,false,NULL,,,

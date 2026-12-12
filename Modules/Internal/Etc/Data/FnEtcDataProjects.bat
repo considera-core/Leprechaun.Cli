@@ -17,10 +17,11 @@
 :: --   Output_Data_Project<Index>RootPath       (ProjectRootPath) root path, relative to the suite
 :: --   Output_Data_Project<Index>HomeBranch     (ProjectHomeBranch) the branch considered as the home branch for the project
 :: --   Output_Data_Project<Index>IsExternal     (IsExternal) true or false
+:: --   Output_Data_Project<Index>AwsProfile     (AwsProfile) AWS profile name, or NULL / blank for the project identifier
 :: --   Output_Data_Project<Index>SuiteId        (FK) owning suite command identifier
 :: -- Cache keys:
 :: --   Projects{,Internal,External,Count}[<OrgId>][<SuiteId>],
-:: --   Project{Id,Identifier,FrameworkId,Name,Type,Description,RootPath,HomeBranch,IsExternal,SuiteId}[<OrgId>][<SuiteId>][<ProjectId>]
+:: --   Project{Id,Identifier,FrameworkId,Name,Type,Description,RootPath,HomeBranch,IsExternal,AwsProfile,SuiteId}[<OrgId>][<SuiteId>][<ProjectId>]
 
 @ECHO OFF
 
@@ -55,7 +56,7 @@ GOTO DONE
     SET "Local_Prefix=Output_Data_Project%Output_Data_ProjectsCount%"
     SET "Local_Selector=[%Input_OrgId%][%Input_SuiteId%][%~1]"
     SET "%Local_Prefix%Id=%~1"
-    FOR %%F IN (Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal) DO CALL :FIELD %%F
+    FOR %%F IN (Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile) DO CALL :FIELD %%F
     SET "%Local_Prefix%SuiteId=%Input_SuiteId%"
     SET /A Output_Data_ProjectsCount+=1
     SET "Local_Prefix="
@@ -63,6 +64,8 @@ GOTO DONE
     EXIT /B 0
 
 :FIELD <Field>
+    :: Cleared first: a field missing from an older index reads as empty, not as the last project's value
+    SET "Output_Cache_Project%1="
     CALL FnEtcCacheGet Project%1 "%Local_Selector%"
     CALL SET "%Local_Prefix%%1=%%Output_Cache_Project%1%%"
     EXIT /B 0
@@ -74,9 +77,10 @@ IF ERRORLEVEL 1 SET "Local_ProjectsIndexMode=" & EXIT /B 1
 CALL FnEtcResolveSuite "%Input_OrgId%" "%Input_SuiteId%"
 IF ERRORLEVEL 1 SET "Local_ProjectsIndexMode=" & EXIT /B 1
 
-:: MAPPING(A: Id, B: Identifier, C: FrameworkId, D: Name, E: Type, F: Description, G: RootPath, H: HomeBranch, I: IsExternal)
+:: MAPPING(A: Id, B: Identifier, C: FrameworkId, D: Name, E: Type, F: Description, G: RootPath, H: HomeBranch, I: IsExternal, J: AwsProfile)
+:: FOR /F skips empty fields, so columns A to J must never be empty (write NULL). Only the Ng scripts after them may be
 SET "Local_DataPath=%~dp0..\..\..\..\Data\Organizations\%Output_Resolved_OrgIdentifier%\%Output_Resolved_SuiteIdentifier%\Projects.csv"
-FOR /F "usebackq skip=1 tokens=1-9 delims=, eol=#" %%a IN ("%Local_DataPath%") DO (
+FOR /F "usebackq skip=1 tokens=1-10 delims=, eol=#" %%a IN ("%Local_DataPath%") DO (
     IF DEFINED Output_Data_Projects CALL SET "Output_Data_Projects=%%Output_Data_Projects%% %%a"
     IF NOT DEFINED Output_Data_Projects SET "Output_Data_Projects=%%a"
     IF /I "%%i"=="true" (
@@ -95,6 +99,7 @@ FOR /F "usebackq skip=1 tokens=1-9 delims=, eol=#" %%a IN ("%Local_DataPath%") D
     CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%RootPath=%%g"
     CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%HomeBranch=%%h"
     CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%IsExternal=%%i"
+    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%AwsProfile=%%j"
     CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%SuiteId=%Input_SuiteId%"
     SET /A Output_Data_ProjectsCount+=1
     IF DEFINED Local_ProjectsIndexMode (
@@ -107,6 +112,7 @@ FOR /F "usebackq skip=1 tokens=1-9 delims=, eol=#" %%a IN ("%Local_DataPath%") D
         CALL FnEtcCacheSet "ProjectRootPath[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%g"
         CALL FnEtcCacheSet "ProjectHomeBranch[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%h"
         CALL FnEtcCacheSet "ProjectIsExternal[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%i"
+        CALL FnEtcCacheSet "ProjectAwsProfile[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%j"
         CALL FnEtcCacheSet "ProjectSuiteId[%Input_OrgId%][%Input_SuiteId%][%%a]" "%Input_SuiteId%"
     )
 )

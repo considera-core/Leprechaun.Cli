@@ -30,7 +30,6 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
 :FUNCTION
     CALL FnEtcFlagsContains --help
     IF ERRORLEVEL 1 (
-        echo 1
         ECHO "Usage: FnGitCommit <OrgId> <SuiteId> <ProjectId> <Message> [Flags]"
         ECHO "Flags:"
         ECHO "  --here       Run in the current directory"
@@ -90,4 +89,4 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
     SET "Input_ProjectId="
     SET "Input_Message="
     SET "Local_Error="
-    EXIT /B %ERRORLEVEL%
+    EXIT /B %ERRORLEVEL%

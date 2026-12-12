@@ -1,0 +1,37 @@
+{
+  "ProjectFrameworks": {
+    "caddy": {
+      "ProjectFriendlyName": "Proxy",
+      "ProjectType": "Misc",
+      "ProjectDescription": "Proxy Store",
+      "IsExternal": true
+    },
+    "ng": {
+      "ProjectFriendlyName": "Angular",
+      "ProjectType": "Client",
+      "ProjectDescription": "Angular Frontend",
+      "IsExternal": false,
+      "NgLaunchScript": "root-run",
+      "NgInstallScript": "root-install",
+      "NgTestScript": "root-test"
+    },
+    "dotnet": {
+      "ProjectFriendlyName": "Dotnet",
+      "ProjectType": "Server",
+      "ProjectDescription": "ASP.NET Project",
+      "IsExternal": false
+    },
+    "java": {
+      "ProjectFriendlyName": "Java",
+      "ProjectType": "Server",
+      "ProjectDescription": "Java Project",
+      "IsExternal": false
+    },
+    "NULL": {
+      "ProjectFriendlyName": "",
+      "ProjectType": "Misc",
+      "ProjectDescription": "Project",
+      "IsExternal": true
+    }
+  }
+}

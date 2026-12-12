@@ -1,0 +1,10 @@
+ProjectIdentifier,ModuleIdentifier
+gui,app
+gui,git
+gui,ide
+bff,app
+bff,git
+bff,ide
+proxy,app
+proxy,git
+proxy,ide

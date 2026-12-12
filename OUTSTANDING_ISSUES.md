@@ -35,29 +35,28 @@ Known problems and loose ends in Leprechaun.Cli, Leprechaun.Gui and Leprechaun.B
   `consideraweb-prod`. It also only `SETX`es, so the current terminal is not updated.
 - `FnGitState.bat` is empty and left out of `Functions.csv`; `FnGitPush` and `FnEtcHelp` are stubs.
 - Legacy and unused: `FnEtcDispatch`, `FnEtcDispatchGlobal`, `FnEtcDispatchExternal`, and `FnEtcDispatchInternal` (which
-  calls a `leprechaun function ...` command that no longer exists). `Leprechaun.bat` has `exec`/`function` commented out,
-  and `edit` opens the old `LazyPolyRepoExpress` path.
-- `_FnTemplate.bat` and `FnGitCommit.bat` still print a stray `echo 1` in `--help`, and the template calls
+  calls a `leprechaun function ...` command that no longer exists). `Leprechaun.bat` has `exec`/`function` commented out.
   `FnEtcResolveSuite`/`FnEtcResolveProject` without the OrgId/SuiteId they need.
 - Git tracks both `config/` (lazy.default/static) and `Config/Lazy.config`. They are one folder on Windows, two on a
   case-sensitive checkout.
 - The cache is now a file tree under `C:\.leprechaun\Leprechaun.Cli\cache` built by `leprechaun index` (key
   `Name[a][b]` is the leaf `cache\Name\a\b.value`), and the shortcuts are built into `C:\.leprechaun\Leprechaun.Cli\bin`.
   That root is hard coded in FnEtcCacheGet/Set, FnEtcEnvGetCachePath, FnExternalBootstrapShortcuts, Leprechaun-Index,
-  Leprechaun-Clean, Leprechaun-Install/Uninstall and Leprechaun-RestorePath.
-- The BFF's `/cache` endpoints still read and write the old `<repo>\Cache\Lazy.cache`, which
-  the CLI no longer uses.
+  Leprechaun-Clean, Leprechaun-Install/Uninstall and Leprechaun-RestorePath. The BFF reads the same root from
+  `Leprechaun:CacheIndex` (default `C:\.leprechaun\Leprechaun.Cli\cache`), so change it there too if the root moves.
 - Without an index, every data reader warns and falls back to its CSV, and nested readers each warn, so one command
   can print the same warning several times.
 - Fixed while working, worth knowing: `FnEtcCacheGet` used to clear every `Local_*` variable in its caller, which
   silently emptied values that callers set before resolving. And `FnEtcResolveOrganization/Suite/Project` read their
   row with `%Local_Index%` inside a `FOR` block, which is always `0`, so on a cache miss every lookup returned the first
   row of the CSV (a new project resolved to BetaPortal).
-- `leprechaun-gui` and `leprechaun-bff` depend on each other on purpose, so launching either with `--deps` starts both.
+- The Leprechaun suite's `gui`, `bff` and `proxy` all depend on each other on purpose, so launching any of them with
+  `--deps` starts all three.
   That is a cycle in the data, and stays safe only because `FnAppLaunch --deps` goes one level deep: dependencies are
   launched without `--deps`. Anything that walks dependencies recursively will need cycle detection.
-- Leprechaun.Gui and Leprechaun.Bff live in ConsideraCore but are registered in the ConsideraWeb suite with
-  `../ConsideraCore/...` paths. Leprechaun.Bff has no git repo yet, so the git module fails for it.
+- Leprechaun.Gui, Leprechaun.Bff and Leprechaun.Proxy are registered in their own `leprechaun` organization and suite
+  (`Data/Organizations/Leprechaun`), which `leprechaun gui` adds when missing. There is no `Dispatch/Organizations`
+  shim for it: every Dispatch script becomes a command, and `Leprechaun.bat` would collide with `leprechaun` itself.
 
 ## CLI: untested
 

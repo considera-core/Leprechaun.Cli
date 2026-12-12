@@ -5,12 +5,9 @@ beta,ide
 music,app
 music,git
 music,ide
+release,app
+release,git
+release,ide
 proxy,app
 proxy,git
 proxy,ide
-leprechaun-gui,app
-leprechaun-gui,git
-leprechaun-gui,ide
-leprechaun-bff,app
-leprechaun-bff,git
-leprechaun-bff,ide

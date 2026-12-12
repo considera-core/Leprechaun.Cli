@@ -1,0 +1,26 @@
+{
+  "SuiteCommandIdentifier": {
+    "Type": "string",
+    "Default": ""
+  },
+  "SuiteFriendlyIdentifier": {
+    "Type": "string",
+    "Default": ""
+  },
+  "SuiteFriendlyName": {
+    "Type": "string",
+    "Default": ""
+  },
+  "SuiteDescription": {
+    "Type": "string",
+    "Default": "NULL"
+  },
+  "SuiteRootPath": {
+    "Type": "string",
+    "Default": "NULL"
+  },
+  "Active": {
+    "Type": "boolean",
+    "Default": true
+  }
+}

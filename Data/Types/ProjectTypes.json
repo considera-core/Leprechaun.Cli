@@ -1,0 +1,22 @@
+[
+  {
+    "Label": "Client (Front-end)",
+    "Value": "Client"
+  },
+  {
+    "Label": "Server (BFF/API)",
+    "Value": "Server"
+  },
+  {
+    "Label": "Lambda",
+    "Value": "Lambda"
+  },
+  {
+    "Label": "Unity",
+    "Value": "Unity"
+  },
+  {
+    "Label": "Misc",
+    "Value": "Misc"
+  }
+]

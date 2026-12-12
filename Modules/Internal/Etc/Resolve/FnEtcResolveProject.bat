@@ -12,6 +12,7 @@
 :: --   Output_Resolved_ProjectRootPath      (RootPath) path to the project root, relative to the suite
 :: --   Output_Resolved_ProjectHomeBranch    (ProjectHomeBranch) home branch
 :: --   Output_Resolved_ProjectIsExternal    (IsExternal) true or false
+:: --   Output_Resolved_ProjectAwsProfile    (AwsProfile) AWS profile name, or NULL / blank for the project identifier
 
 @ECHO OFF
 
@@ -42,6 +43,10 @@ IF NOT DEFINED Local_ProjectMiss (
     SET "Output_Resolved_ProjectRootPath=%Output_Cache_ProjectRootPath%"
     SET "Output_Resolved_ProjectHomeBranch=%Output_Cache_ProjectHomeBranch%"
     SET "Output_Resolved_ProjectIsExternal=%Output_Cache_ProjectIsExternal%"
+    :: Optional, so an index built before the AwsProfile column still resolves (as blank)
+    SET "Output_Cache_ProjectAwsProfile="
+    CALL FnEtcCacheGet ProjectAwsProfile "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]"
+    CALL SET "Output_Resolved_ProjectAwsProfile=%%Output_Cache_ProjectAwsProfile%%"
     EXIT /B 0
 )
 SET "Local_ProjectMiss="
@@ -71,6 +76,7 @@ FOR %%x IN (%Output_Data_Projects%) DO (
             SET "Local_ProjectDescription=!Output_Data_Project%%nDescription!"
             SET "Local_ProjectHomeBranch=!Output_Data_Project%%nHomeBranch!"
             SET "Local_ProjectIsExternal=!Output_Data_Project%%nIsExternal!"
+            SET "Local_ProjectAwsProfile=!Output_Data_Project%%nAwsProfile!"
             SET "Local_ProjectRootPath=!Output_Data_Project%%nRootPath!"
         )
     )
@@ -85,6 +91,7 @@ ENDLOCAL ^
     & SET "Output_Resolved_ProjectDescription=%Local_ProjectDescription%" ^
     & SET "Output_Resolved_ProjectHomeBranch=%Local_ProjectHomeBranch%" ^
     & SET "Output_Resolved_ProjectIsExternal=%Local_ProjectIsExternal%" ^
+    & SET "Output_Resolved_ProjectAwsProfile=%Local_ProjectAwsProfile%" ^
     & SET "Output_Resolved_ProjectRootPath=%Local_ProjectRootPath%"
 
 IF NOT DEFINED Output_Resolved_ProjectId CALL FnEtcLogError %~n0 "Unknown project %Input_ProjectId%" & EXIT /B 1

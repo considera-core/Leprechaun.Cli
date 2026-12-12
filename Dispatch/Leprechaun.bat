@@ -8,6 +8,7 @@
 :: ^| leprechaun build
 :: ^| leprechaun index
 :: ^| leprechaun clean
+:: ^| leprechaun gui [<Browser>] [--bootstrap] [--no-open]
 :: -- Params:
 :: --   Commands:
 :: --   ^| exec <OrgId> <SuiteId> <Module> <Action> <Flag[]> -a <Arg[]>
@@ -21,10 +22,11 @@
 SETLOCAL EnableExtensions EnableDelayedExpansion
 
 SET "Input_Command=%~1"
-IF /I "%Input_Command%"=="edit" CALL CODE "C:\Environments\Considera\Dev\LazyPolyRepoExpress\" & EXIT /B 0
+IF /I "%Input_Command%"=="edit" CALL CODE "C:\Environments\Considera\Dev\Leprechaun\Leprechaun.Cli\" & EXIT /B 0
 IF /I "%Input_Command%"=="build" CALL FnExternalBootstrapShortcuts & EXIT /B 0
 IF /I "%Input_Command%"=="index" CALL "%~dp0Leprechaun-Index.bat" & EXIT /B
 IF /I "%Input_Command%"=="clean" CALL "%~dp0Leprechaun-Clean.bat" & EXIT /B
+IF /I "%Input_Command%"=="gui" CALL "%~dp0Leprechaun-Gui.bat" %2 %3 %4 %5 & EXIT /B
 ECHO Unknown command: %Input_Command%
 EXIT /B 1
 
@@ -49,7 +51,7 @@ EXIT /B 1
 ::     CALL FnEtcFlags -p function "!Input_Submodule!" "!Input_Action!" -a %*
 ::     CALL "FnEtc!Input_Submodule!!Input_Action!" !Output_FnEtcFlags_Args! !Output_FnEtcFlags_Flags!
 :: ) ELSE IF /I "%Input_Command%"=="edit" (
-::     CALL CODE "C:\Envrionments\Dev\ConsideraDev\SoftwareDev\Sources\LazyPolyRepoExpress\"
+::     CALL CODE "C:\Envrionments\Dev\ConsideraDev\SoftwareDev\Sources\Leprechaun.Cli\"
 :: ) ELSE IF /I "%Input_Command%"=="build" (
 ::     CALL FnExternalBootstrapShortcuts
 :: ) ELSE (

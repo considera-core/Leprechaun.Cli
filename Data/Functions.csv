@@ -1,12 +1,13 @@
 FunctionName,FunctionModule,FunctionAction,FunctionLevel,FunctionDescription
 FnEditOrganization,Edit,Organization,Organization,Opens VS Code for the root directory of the organization
 FnEditSuite,Edit,Suite,Suite,Opens VS Code for the root directory of the suite
-FnAwsProfile,Aws,Profile,Suite,Sets AWS_PROFILE to the suite profile (--prod for production)
+FnAwsProfile,Aws,Profile,Project,Sets AWS_PROFILE to the project's AwsProfile (the project identifier when NULL or blank; --prod for production)
 FnAwsSamValidate,Aws,SamValidate,Project,Runs sam validate in projects with a template.yaml
 FnAwsSamBuild,Aws,SamBuild,Project,Runs sam build in projects with a template.yaml
 FnAwsSamDeploy,Aws,SamDeploy,Project,Runs sam deploy in projects with a template.yaml
 FnAwsCloudFrontInvalidate,Aws,CloudFrontInvalidate,Project,Invalidates every path of a CloudFront distribution owned by the project stack
 FnAppLaunch,App,Launch,Project,Launches the project app by framework (--deps launches dependencies first)
+FnAppRun,App,Run,Project,Launches the project app with its dependencies first (FnAppLaunch --deps)
 FnGitBranch,Git,Branch,Project,Shows the current branch
 FnGitBranches,Git,Branches,Project,Lists recent branches through the recent-branches git alias
 FnGitCommit,Git,Commit,Project,Stages and commits with a message (--push and --state optional)
@@ -22,6 +23,8 @@ FnGitMergeProdToHome,Git,MergeProdToHome,Project,Merges production-release into 
 FnGitCountDependabot,Git,CountDependabot,Project,Counts open Dependabot PRs through gh
 FnGitRefreshDependabot,Git,RefreshDependabot,Project,Comments @dependabot recreate on open Dependabot PRs through gh
 FnGitVulns,Git,Vulns,Project,Counts open Dependabot security alerts through gh
+FnGitPrs,Git,Prs,Project,Lists open PRs with branch title and link through gh (--mine optional)
+FnGitEnvs,Git,Envs,Project,Lists repo and environment secrets (masked) and variables through gh
 FnIdeCode,Ide,Code,Project,Opens the project in VS Code
 FnIdeRider,Ide,Rider,Project,Opens the project in Rider
 FnIdeWebstorm,Ide,Webstorm,Project,Opens the project in WebStorm

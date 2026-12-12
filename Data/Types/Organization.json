@@ -1,0 +1,22 @@
+{
+  "OrganizationCommandIdentifier": {
+    "Type": "string",
+    "Default": ""
+  },
+  "OrganizationFriendlyIdentifier": {
+    "Type": "string",
+    "Default": ""
+  },
+  "OrganizationFriendlyName": {
+    "Type": "string",
+    "Default": ""
+  },
+  "OrganizationDescription": {
+    "Type": "string",
+    "Default": "NULL"
+  },
+  "OrganizationRootPath": {
+    "Type": "string",
+    "Default": "NULL"
+  }
+}

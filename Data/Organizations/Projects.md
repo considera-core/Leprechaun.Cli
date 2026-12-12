@@ -20,3 +20,7 @@ An individual codebase that can be run and tested. Projects are grouped into sui
 `ProjectRootPath: string`: The root path of the project's codebase.
 
 `IsExternal: boolean`: Whether the project is external to Leprechaun. They will be treated as a separate module with their own set of commands.
+
+`AwsProfile: string`: The AWS profile `aws profile` switches to for this project (ex: `consideraweb-prod`).
+- Optional (use `NULL`): `NULL` or blank uses the project identifier
+- Never leave it empty: the CLI reads the columns up to this one by position, and skips empty ones

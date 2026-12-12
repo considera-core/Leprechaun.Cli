@@ -9,7 +9,7 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
 :: [Param(ProjectId, string, required)]
 :: [Param(Flags, list, optional)]
 :: [Flag(--fix, Safe automatic fix)]
-:: [Flag(--here, Run in the current directory)]
+:: [Flag(--away, Run in a new tab)]
 :: [Level(Project)]
 
 :CONSTRUCTOR
@@ -23,8 +23,10 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
     IF NOT DEFINED Input_ProjectId SET "Local_Error=Missing required argument <ProjectId>" & GOTO DESTRUCTOR
 
 :FUNCTION
-    CALL FnEtcFlagsContains --here
+    CALL FnEtcFlagsContains --away
     IF ERRORLEVEL 1 (
+        CALL FnEtcRunInNewTab "FnNpmAudit %Input_OrgId% %Input_SuiteId% %Input_ProjectId% !Output_FnEtcFlags_Args!"
+    ) ELSE (
         CALL FnEtcResolveOrganization "%Input_OrgId%"
         CALL FnEtcResolveSuite "%Input_OrgId%" "%Input_SuiteId%"
         CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
@@ -40,15 +42,6 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
             CALL npm run root-audit || CALL npm audit
             POPD
         )
-    ) ELSE (
-        CALL FnEtcRunInNewTab "FnNpmAudit %Input_OrgId% %Input_SuiteId% %Input_ProjectId% !Output_FnEtcFlags_Args! --here"
-        rem CALL FnEtcFlagsContains --fix
-        rem     CALL FnEtcRunInNewTab "FnNpmAudit %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here --fix"
-        rem IF ERRORLEVEL 1 (
-        rem     CALL FnEtcRunInNewTab "FnNpmAudit %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here --fix"
-        rem ) ELSE (
-        rem     CALL FnEtcRunInNewTab "FnNpmAudit %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here"
-        rem )
     )
 
 :DESTRUCTOR

@@ -1,2 +1,3 @@
 OrganizationCommandIdentifier,OrganizationFriendlyIdentifier,OrganizationFriendlyName,OrganizationDescription,OrganizationRootPath
 considera,Considera,Considera Dev,NULL,/Environments/Considera/Dev
+lpre,Leprechaun,Leprechaun,Leprechaun CLI and its local apps,/Environments/Considera/Dev

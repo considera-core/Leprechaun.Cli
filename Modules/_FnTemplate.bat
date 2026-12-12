@@ -23,7 +23,6 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
 :FUNCTION
     CALL FnEtcFlagsContains --help
     IF ERRORLEVEL 1 (
-        echo 1
         ECHO "Usage: _Fn <OrgId> <SuiteId> <ProjectId> [Flags]"
         ECHO "Flags:"
         ECHO "  --here      Run in the current directory"
