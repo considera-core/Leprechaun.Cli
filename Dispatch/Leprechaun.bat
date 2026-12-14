@@ -9,6 +9,11 @@
 :: ^| leprechaun index
 :: ^| leprechaun clean
 :: ^| leprechaun gui [<Browser>] [--bootstrap] [--no-open]
+:: ^| leprechaun list ^<Orgs^|Suites^|Projects^|Modules^> [<OrgId> [<SuiteId> [<ProjectId>]]]
+:: ^| leprechaun version [--offline]
+:: ^| leprechaun tools ^<Powershell^|CommandPrompt^|Bash^> [--include <Tool[]>] [--exclude <Tool[]>] [--dry-run]
+:: ^| leprechaun integrity [--fix] [--update]
+:: ^| leprechaun instances [--detailed] [--pick [^<Number^|Path^>]] [--root <Path>] [--offline]
 :: -- Params:
 :: --   Commands:
 :: --   ^| exec <OrgId> <SuiteId> <Module> <Action> <Flag[]> -a <Arg[]>
@@ -22,12 +27,30 @@
 SETLOCAL EnableExtensions EnableDelayedExpansion
 
 SET "Input_Command=%~1"
-IF /I "%Input_Command%"=="edit" CALL CODE "%~dp0.." & EXIT /B 0
+SET "Local_Root=%~dp0"
+
+:: Every argument after the command, however many there are (%2 to %9 caps at eight).
+:: SHIFT moves %0 too, which is why the Dispatch folder is kept in Local_Root first.
+SET "Input_Rest="
+:REST
+    SHIFT
+    IF "%~1"=="" GOTO RESTED
+    SET "Input_Rest=%Input_Rest% %1"
+    GOTO REST
+:RESTED
+
+IF /I "%Input_Command%"=="edit" CALL CODE "%Local_Root%.." & EXIT /B 0
 IF /I "%Input_Command%"=="build" CALL FnExternalBootstrapShortcuts & EXIT /B 0
-IF /I "%Input_Command%"=="index" CALL "%~dp0Leprechaun-Index.bat" & EXIT /B
-IF /I "%Input_Command%"=="clean" CALL "%~dp0Leprechaun-Clean.bat" & EXIT /B
-IF /I "%Input_Command%"=="gui" CALL "%~dp0Leprechaun-Gui.bat" %2 %3 %4 %5 & EXIT /B
-ECHO Unknown command: %Input_Command%
+:: !ERRORLEVEL! (delayed) carries the command's exit code out; a bare EXIT /B after CALL on one line loses it.
+IF /I "%Input_Command%"=="index" CALL "%Local_Root%Leprechaun-Index.bat" & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="clean" CALL "%Local_Root%Leprechaun-Clean.bat" & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="gui" CALL "%Local_Root%Leprechaun-Gui.bat" %Input_Rest% & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="list" CALL "%Local_Root%Leprechaun-List.bat" %Input_Rest% & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="version" CALL "%Local_Root%Leprechaun-Version.bat" %Input_Rest% & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="tools" CALL "%Local_Root%Leprechaun-Tools.bat" %Input_Rest% & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="integrity" CALL "%Local_Root%Leprechaun-Integrity.bat" %Input_Rest% & EXIT /B !ERRORLEVEL!
+IF /I "%Input_Command%"=="instances" CALL "%Local_Root%Leprechaun-Instances.bat" %Input_Rest% & EXIT /B !ERRORLEVEL!
+ECHO Unknown command: %Input_Command%. Expected edit, build, index, clean, gui, list, version, tools, integrity or instances
 EXIT /B 1
 
 :: IF /I "%Input_Command%"=="exec" (

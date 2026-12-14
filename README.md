@@ -116,3 +116,61 @@ Or directly:
 ```bat
 & .\Dispatch\Leprechaun-Clean.bat
 ```
+
+## 8. Listing
+
+The `list` command prints the data under `.\Data` for reference. It reads the CSVs directly, so it needs no index.
+
+```powershell
+leprechaun list orgs                      # o, org, orgs
+leprechaun list suites [<OrgId>]          # s, suite
+leprechaun list projects [<OrgId> [<SuiteId>]]                # p, proj, projs
+leprechaun list modules [<OrgId> [<SuiteId> [<ProjectId>]]]   # m, mod, mods
+```
+
+Without an organization, `modules` lists every module with its actions. With one, it lists the modules each project enables.
+
+## 9. Versions
+
+The `version` command prints the release version of Leprechaun.Bff, Leprechaun.Cli, Leprechaun.Gui and Leprechaun.Proxy. For each one it shows the local version, the latest version on origin, whether it is available or has an update, and whether it is running (apps) or built (CLI). `--offline` skips the network.
+
+Versions are git tags created by the `CI | Publish` workflow (`.github/workflows/publish.yaml`, `release/release.cjs`), the same versioning as Leprechaun.Gui. A push to master releases `1.2.3`, and a push to any other branch tags a `1.2.3-N.BRANCH` prerelease, which `CI | Cleanup` deletes when the branch's PR closes. A commit header starting with `Major` or `Minor` bumps that part of the version; any other header is a patch: `[Major|Minor] [ZC-CORE-123] Title`.
+
+```powershell
+leprechaun version
+```
+
+## 10. Tools
+
+The `tools` command installs the recommended tools that are missing for your terminal: Code, Choco, OpenSSL, Npm, Ng, Dotnet and Java. Ng is installed through npm and the rest through winget. Only PowerShell is supported for now.
+
+```powershell
+leprechaun tools powershell
+leprechaun tools powershell --exclude Java Choco     # everything but these
+leprechaun tools powershell --include Npm,Ng         # only these
+leprechaun tools powershell --dry-run
+```
+
+## 11. Integrity
+
+The `integrity` command checks that each Leprechaun repo is at `<drive>:\Environments\Considera\Dev\Leprechaun\<Repo>`, whether it is clean or dirty, and whether it is behind its upstream (after a fetch).
+
+```powershell
+leprechaun integrity
+leprechaun integrity --fix      # move misplaced repos into place, clone missing ones
+leprechaun integrity --update   # pull incoming changes (asks first when a repo is dirty)
+```
+
+The CLI cannot move itself while it is running, so `--fix` asks first and then moves it in a new window after the command exits. If the CLI is the active instance, that window also rebuilds the bin forwarders.
+
+## 12. Instances
+
+The `instances` command looks for every Leprechaun instance on this machine: Leprechaun.Cli clones and forks, whatever their folder is called. For each one it lists the version, integrity status, and the number of organizations, suites and projects. It is the only command that searches for instances. Every other command runs from the active (`*`) instance, the one the bin forwarders in `C:\.leprechaun\Leprechaun.Cli\bin` route to.
+
+```powershell
+leprechaun instances
+leprechaun instances --detailed     # also counts internal and external modules and commands
+leprechaun instances --pick         # reinstall from an instance (asks which), making it the base
+leprechaun instances --pick 2       # or by number or path
+leprechaun instances --root D:\Src  # also search this folder
+```
