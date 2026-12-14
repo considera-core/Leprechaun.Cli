@@ -6,6 +6,18 @@ A command-line framework for managing multiple related repositories (poly-repo) 
 
 ## Getting Started
 
+## 0. EZ Quickstart
+Powershell: 
+```powershell
+mkdir \Environments\Considera\Dev\Leprechaun
+cd \Environments\Considera\Dev\Leprechaun
+git clone https://github.com/considera-core/Leprechaun.Cli.git
+cd .\Leprechaun.Cli
+& .\Dispatch\Leprechaun-Install.ps1
+leprechaun version
+leprechaun integrity
+```
+
 ## 1. Hosting
 
 ### Cloning the LePREchaun CLI
