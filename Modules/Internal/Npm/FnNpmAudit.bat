@@ -34,11 +34,11 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project path" & GOTO DESTRUCTOR
         CALL FnEtcFlagsContains --fix
         IF ERRORLEVEL 1 (
-            PUSHD "!Output_Resolved_ProjectPath!"
+            PUSHD "!Output_Resolved_ProjectClientPath!"
             CALL npm run root-audit-fix || CALL npm audit fix
             POPD
         ) ELSE (
-            PUSHD "!Output_Resolved_ProjectPath!"
+            PUSHD "!Output_Resolved_ProjectClientPath!"
             CALL npm run root-audit || CALL npm audit
             POPD
         )

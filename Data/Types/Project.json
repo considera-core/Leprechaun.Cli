@@ -54,5 +54,13 @@
   "NgTestScript": {
     "Type": "string",
     "Default": ""
+  },
+  "ProjectServerRootPath": {
+    "Type": "string",
+    "Default": "NULL"
+  },
+  "ProjectClientRootPath": {
+    "Type": "string",
+    "Default": "NULL"
   }
 }

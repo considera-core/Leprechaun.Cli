@@ -27,7 +27,7 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
     CALL FnEtcFlagsContains --help
     IF ERRORLEVEL 1 (
         ECHO "Usage: FnNgBump <OrgId> <SuiteId> <ProjectId> <Version> [Flags]"
-        ECHO "Runs 'ng update @angular/cli@<Version> @angular/core@<Version>'. Projects not on the ng framework are skipped."
+        ECHO "Runs 'ng update @angular/cli@<Version> @angular/core@<Version>'. Projects that are not Angular (ng framework or Fullstack) are skipped."
         ECHO "Flags:"
         ECHO "  --here      Run in the current directory"
         ECHO "  --help      Show help information"
@@ -41,12 +41,15 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
         CALL FnEtcResolveProjectPath
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project path" & GOTO :DESTRUCTOR
-        IF /I NOT "!Output_Resolved_ProjectFrameworkId!"=="ng" (
+        SET "Local_IsAngular="
+        IF /I "!Output_Resolved_ProjectFrameworkId!"=="ng" SET "Local_IsAngular=1"
+        IF /I "!Output_Resolved_ProjectType!"=="Fullstack" SET "Local_IsAngular=1"
+        IF NOT DEFINED Local_IsAngular (
             CALL FnEtcLogInfo %~n0 "%Input_SuiteId%/%Input_ProjectId% is not an Angular project, skipping"
             GOTO :DESTRUCTOR
         )
         CALL FnEtcLogInfo %~n0 "Bumping Angular to %Input_Version% in %Input_SuiteId%/%Input_ProjectId%"
-        PUSHD "!Output_Resolved_ProjectPath!"
+        PUSHD "!Output_Resolved_ProjectClientPath!"
         CALL npx ng update @angular/cli@%Input_Version% @angular/core@%Input_Version%
         IF ERRORLEVEL 1 (
             CALL FnEtcLogWarning %~n0 "Potential solutions:"

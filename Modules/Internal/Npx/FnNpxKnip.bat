@@ -39,7 +39,7 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
         CALL FnEtcResolveProjectPath
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project path" & GOTO :DESTRUCTOR
-        IF NOT EXIST "!Output_Resolved_ProjectPath!\package.json" (
+        IF NOT EXIST "!Output_Resolved_ProjectClientPath!\package.json" (
             CALL FnEtcLogInfo %~n0 "No package.json in %Input_SuiteId%/%Input_ProjectId%, skipping"
             GOTO :DESTRUCTOR
         )
@@ -47,7 +47,7 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         IF NOT EXIST "!Local_OutputPath!" SET "Local_Error=Could not create output directory !Local_OutputPath!" & GOTO :DESTRUCTOR
 
         CALL FnEtcLogInfo %~n0 "Running knip for %Input_SuiteId%/%Input_ProjectId%"
-        PUSHD "!Output_Resolved_ProjectPath!"
+        PUSHD "!Output_Resolved_ProjectClientPath!"
         CALL npx -y knip --dependencies > "!Local_OutputPath!\%Input_SuiteId%-%Input_ProjectId%.txt" 2>&1
         POPD
         CALL FnEtcLogInfo %~n0 "Output saved to !Local_OutputPath!\%Input_SuiteId%-%Input_ProjectId%.txt"
