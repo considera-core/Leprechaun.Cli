@@ -62,5 +62,9 @@
   "ProjectClientRootPath": {
     "Type": "string",
     "Default": "NULL"
+  },
+  "ProjectDotEnvPath": {
+    "Type": "string",
+    "Default": "NULL"
   }
 }

@@ -41,3 +41,9 @@ The server framework runs here.
 
 `ProjectClientRootPath: string`: The Angular client root, relative to the project root (ex: `my-app/client`).
 - Optional (use `NULL`): `NULL` or blank uses the project root
+
+`ProjectDotEnvPath: string`: The `.env` file `app launch` loads into the server's environment, relative to the project
+root or absolute (ex: `my-app/.env`). Lines are `KEY=VALUE`; blank lines and `#` comments are skipped, and one pair of
+surrounding quotes is removed from a value. Pass `--no-env` to launch without it.
+- Optional (use `NULL`): `NULL` or blank searches for the first `.env` in the server root, then the project root, then
+  the folders one and two levels below the project root (skipping `node_modules`, `bin`, `obj` and dot folders)

@@ -8,6 +8,7 @@
 :: --   --deps:               ensure project dependencies are resolved before launching
 :: --   --server:             Fullstack only, launch only the server
 :: --   --client:             Fullstack only, launch only the Angular client
+:: --   --no-env:             do not load the project's .env into the server (see FnEtcEnvLoadDotEnv)
 :: --   -v, --verbose:        verbose
 :: --   -d, --dry-run:        report what would run, do not run it
 
@@ -31,6 +32,9 @@ GOTO Constructor
     IF ERRORLEVEL 1 SET "Local_Part=client"
     SET "Local_PartFlag="
     IF DEFINED Local_Part SET "Local_PartFlag=--%Local_Part%"
+    SET "Local_EnvFlag="
+    CALL FnEtcFlagsContains --no-env
+    IF ERRORLEVEL 1 SET "Local_EnvFlag=--no-env"
 
     IF /I "%Output_Resolved_ProjectType%"=="Fullstack" IF NOT DEFINED Local_Part GOTO Fullstack
 
@@ -42,7 +46,7 @@ GOTO Constructor
     IF ERRORLEVEL 1 (
         CALL FnEtcExecFramework %Local_Part%
     ) ELSE (
-        CALL FnEtcRunInNewTab "FnAppLaunch %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here %Local_PartFlag%"
+        CALL FnEtcRunInNewTab "FnAppLaunch %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here %Local_PartFlag% %Local_EnvFlag%"
     )
 
     IF ERRORLEVEL 1 GOTO Failure
@@ -55,7 +59,7 @@ GOTO Constructor
     IF ERRORLEVEL 1 (
         CALL FnEtcExecFramework server
     ) ELSE (
-        CALL FnEtcRunInNewTab "FnAppLaunch %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here --server"
+        CALL FnEtcRunInNewTab "FnAppLaunch %Input_OrgId% %Input_SuiteId% %Input_ProjectId% --here --server %Local_EnvFlag%"
     )
 
     IF ERRORLEVEL 1 GOTO Failure

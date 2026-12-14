@@ -75,6 +75,7 @@ FnEtcEnvGetCachePath,Etc,EnvGetCachePath,Root,Resolves the cache index directory
 FnEtcEnvGetConfigPath,Etc,EnvGetConfigPath,Root,Resolves the config file path
 FnEtcEnvGetDataPath,Etc,EnvGetDataPath,Root,Resolves the Data directory path
 FnEtcEnvGetRootRepoPath,Etc,EnvGetRootRepoPath,Root,Resolves the repository root path
+FnEtcEnvLoadDotEnv,Etc,EnvLoadDotEnv,Root,Loads the project .env (ProjectDotEnvPath or the first found within two levels) into the caller
 FnEtcExecFramework,Etc,ExecFramework,Root,Runs the resolved project by framework
 FnEtcFlags,Etc,Flags,Root,Splits arguments from known parameters
 FnEtcFlagsContains,Etc,FlagsContains,Root,Checks whether a flag was passed

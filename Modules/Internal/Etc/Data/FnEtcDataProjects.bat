@@ -23,11 +23,12 @@
 :: --   Output_Data_Project<Index>NgTestScript   (NgTestScript) npm script that tests the Angular app, or NULL
 :: --   Output_Data_Project<Index>ServerRootPath (ProjectServerRootPath) server root, relative to the project, or NULL for the project root
 :: --   Output_Data_Project<Index>ClientRootPath (ProjectClientRootPath) client root, relative to the project, or NULL for the project root
+:: --   Output_Data_Project<Index>DotEnvPath     (ProjectDotEnvPath) .env file the server loads, relative to the project or absolute, or NULL to search
 :: --   Output_Data_Project<Index>SuiteId        (FK) owning suite command identifier
 :: -- Cache keys:
 :: --   Projects{,Internal,External,Count}[<OrgId>][<SuiteId>],
 :: --   Project{Id,Identifier,FrameworkId,Name,Type,Description,RootPath,HomeBranch,IsExternal,AwsProfile,
-:: --           NgLaunchScript,NgInstallScript,NgTestScript,ServerRootPath,ClientRootPath,SuiteId}[<OrgId>][<SuiteId>][<ProjectId>]
+:: --           NgLaunchScript,NgInstallScript,NgTestScript,ServerRootPath,ClientRootPath,DotEnvPath,SuiteId}[<OrgId>][<SuiteId>][<ProjectId>]
 
 @ECHO OFF
 
@@ -62,7 +63,7 @@ GOTO DONE
     SET "Local_Prefix=Output_Data_Project%Output_Data_ProjectsCount%"
     SET "Local_Selector=[%Input_OrgId%][%Input_SuiteId%][%~1]"
     SET "%Local_Prefix%Id=%~1"
-    FOR %%F IN (Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath) DO CALL :FIELD %%F
+    FOR %%F IN (Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO CALL :FIELD %%F
     SET "%Local_Prefix%SuiteId=%Input_SuiteId%"
     SET /A Output_Data_ProjectsCount+=1
     SET "Local_Prefix="
@@ -85,7 +86,7 @@ IF ERRORLEVEL 1 SET "Local_ProjectsIndexMode=" & EXIT /B 1
 
 :: MAPPING(A: Id, B: Identifier, C: FrameworkId, D: Name, E: Type, F: Description, G: RootPath, H: HomeBranch,
 ::         I: IsExternal, J: AwsProfile, K: NgLaunchScript, L: NgInstallScript, M: NgTestScript,
-::         N: ServerRootPath, O: ClientRootPath)
+::         N: ServerRootPath, O: ClientRootPath, P: DotEnvPath)
 :: Each row goes through :ROW, which fills empty fields with NULL before splitting, because
 :: FOR /F collapses empty fields and would shift every column after one.
 SET "Local_DataPath=%~dp0..\..\..\..\Data\Organizations\%Output_Resolved_OrgIdentifier%\%Output_Resolved_SuiteIdentifier%\Projects.csv"
@@ -110,7 +111,7 @@ GOTO DONE
     SET "Local_Row=%Local_Row:,,=,NULL,%"
     SET "Local_Row=%Local_Row:,,=,NULL,%"
     IF "%Local_Row:~-1%"=="," SET "Local_Row=%Local_Row%NULL"
-    FOR /F "tokens=1-15 delims=," %%a IN ("%Local_Row%") DO (
+    FOR /F "tokens=1-16 delims=," %%a IN ("%Local_Row%") DO (
         SET "Local_RowId=%%a"
         SET "Local_RowIdentifier=%%b"
         SET "Local_RowFrameworkId=%%c"
@@ -126,10 +127,11 @@ GOTO DONE
         SET "Local_RowNgTestScript=%%m"
         SET "Local_RowServerRootPath=%%n"
         SET "Local_RowClientRootPath=%%o"
+        SET "Local_RowDotEnvPath=%%p"
     )
     SET "Local_Row="
-    :: Columns a row leaves off the end read as NULL, so older 13 column files still load.
-    FOR %%F IN (AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath) DO CALL :DEFAULTNULL %%F
+    :: Columns a row leaves off the end read as NULL, so older files still load.
+    FOR %%F IN (AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO CALL :DEFAULTNULL %%F
 
     IF DEFINED Output_Data_Projects SET "Output_Data_Projects=%Output_Data_Projects% %Local_RowId%"
     IF NOT DEFINED Output_Data_Projects SET "Output_Data_Projects=%Local_RowId%"
@@ -141,7 +143,7 @@ GOTO DONE
         IF NOT DEFINED Output_Data_ProjectsInternal SET "Output_Data_ProjectsInternal=%Local_RowId%"
     )
     SET "Local_Prefix=Output_Data_Project%Output_Data_ProjectsCount%"
-    FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath) DO (
+    FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO (
         CALL SET "%Local_Prefix%%%F=%%Local_Row%%F%%"
         IF DEFINED Local_ProjectsIndexMode CALL FnEtcCacheSet "Project%%F[%Input_OrgId%][%Input_SuiteId%][%Local_RowId%]" "%%Local_Row%%F%%"
     )
@@ -149,7 +151,7 @@ GOTO DONE
     IF DEFINED Local_ProjectsIndexMode CALL FnEtcCacheSet "ProjectSuiteId[%Input_OrgId%][%Input_SuiteId%][%Local_RowId%]" "%Input_SuiteId%"
     SET /A Output_Data_ProjectsCount+=1
     SET "Local_Prefix="
-    FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath) DO SET "Local_Row%%F="
+    FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO SET "Local_Row%%F="
     EXIT /B 0
 
 :: DEFAULTNULL <Field>

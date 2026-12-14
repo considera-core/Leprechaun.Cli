@@ -18,6 +18,7 @@
 :: --   Output_Resolved_ProjectNgTestScript     (NgTestScript) npm script that tests the Angular app, or NULL
 :: --   Output_Resolved_ProjectServerRootPath   (ProjectServerRootPath) server root relative to the project, or NULL
 :: --   Output_Resolved_ProjectClientRootPath   (ProjectClientRootPath) client root relative to the project, or NULL
+:: --   Output_Resolved_ProjectDotEnvPath       (ProjectDotEnvPath) .env file relative to the project or absolute, or NULL
 
 @ECHO OFF
 
@@ -49,7 +50,7 @@ IF NOT DEFINED Local_ProjectMiss (
     SET "Output_Resolved_ProjectHomeBranch=%Output_Cache_ProjectHomeBranch%"
     SET "Output_Resolved_ProjectIsExternal=%Output_Cache_ProjectIsExternal%"
     :: Optional, so an index built before these columns still resolves (as blank)
-    FOR %%F IN (AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath) DO CALL :OPTIONAL %%F
+    FOR %%F IN (AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO CALL :OPTIONAL %%F
     EXIT /B 0
 )
 SET "Local_ProjectMiss="
@@ -86,6 +87,7 @@ FOR %%x IN (%Output_Data_Projects%) DO (
             SET "Local_ProjectNgTestScript=!Output_Data_Project%%nNgTestScript!"
             SET "Local_ProjectServerRootPath=!Output_Data_Project%%nServerRootPath!"
             SET "Local_ProjectClientRootPath=!Output_Data_Project%%nClientRootPath!"
+            SET "Local_ProjectDotEnvPath=!Output_Data_Project%%nDotEnvPath!"
         )
     )
 )
@@ -105,7 +107,8 @@ ENDLOCAL ^
     & SET "Output_Resolved_ProjectNgInstallScript=%Local_ProjectNgInstallScript%" ^
     & SET "Output_Resolved_ProjectNgTestScript=%Local_ProjectNgTestScript%" ^
     & SET "Output_Resolved_ProjectServerRootPath=%Local_ProjectServerRootPath%" ^
-    & SET "Output_Resolved_ProjectClientRootPath=%Local_ProjectClientRootPath%"
+    & SET "Output_Resolved_ProjectClientRootPath=%Local_ProjectClientRootPath%" ^
+    & SET "Output_Resolved_ProjectDotEnvPath=%Local_ProjectDotEnvPath%"
 
 IF NOT DEFINED Output_Resolved_ProjectId CALL FnEtcLogError %~n0 "Unknown project %Input_ProjectId%" & EXIT /B 1
 

@@ -4,9 +4,11 @@
 :: -- (root-run when NULL). Every other framework runs in the server path.
 :: -- A Fullstack project runs its server framework by default, and its Angular client when
 :: -- called with "client". See FnEtcResolveProjectPath for the paths.
+:: -- Before a server framework runs, the project's .env is loaded into this process (see
+:: -- FnEtcEnvLoadDotEnv). Pass --no-env to skip it. The Angular client loads its own.
 
 @ECHO OFF
-SETLOCAL EnableExtensions
+SETLOCAL EnableExtensions DisableDelayedExpansion
 
 SET "Input_Part=%~1"
 SET "Input_Error="
@@ -20,6 +22,14 @@ IF /I "%Input_Part%"=="client" SET "Input_FrameworkId=ng"
 SET "Local_Path=%Output_Resolved_ProjectServerPath%"
 IF /I "%Input_FrameworkId%"=="ng" SET "Local_Path=%Output_Resolved_ProjectClientPath%"
 IF NOT EXIST "%Local_Path%" SET "Input_Error=Path does not exist: %Local_Path%" & GOTO Failure
+
+IF /I "%Input_FrameworkId%"=="ng" GOTO Run
+CALL FnEtcFlagsContains --no-env
+IF ERRORLEVEL 1 GOTO Run
+CALL FnEtcEnvLoadDotEnv
+IF ERRORLEVEL 1 SET "Input_Error=Failed to load the .env of the project" & GOTO Failure
+
+:Run
 
 IF /I "%Input_FrameworkId%"=="dotnet" (
     PUSHD "%Local_Path%"
