@@ -1,0 +1,58 @@
+{
+  "ProjectIdentifier": {
+    "Type": "string",
+    "Default": ""
+  },
+  "ProjectFriendlyIdentifier": {
+    "Type": "string",
+    "Default": ""
+  },
+  "ProjectFrameworkIdentifier": {
+    "Type": "select",
+    "Options": "VALUE OF ProjectFrameworks",
+    "OptionType": "TYPE OF ProjectFrameworks",
+    "Default": ""
+  },
+  "ProjectFriendlyName": {
+    "Type": "string",
+    "Default": ""
+  },
+  "ProjectType": {
+    "Type": "select",
+    "Options": "VALUE OF ProjectTypes",
+    "OptionType": "TYPE OF ProjectTypes",
+    "Default": ""
+  },
+  "ProjectDescription": {
+    "Type": "string",
+    "Default": ""
+  },
+  "ProjectRootPath": {
+    "Type": "string",
+    "Default": ""
+  },
+  "ProjectHomeBranch": {
+    "Type": "string",
+    "Default": "master"
+  },
+  "IsExternal": {
+    "Type": "boolean",
+    "Default": false
+  },
+  "AwsProfile": {
+    "Type": "string",
+    "Default": "NULL"
+  },
+  "NgLaunchScript": {
+    "Type": "string",
+    "Default": ""
+  },
+  "NgInstallScript": {
+    "Type": "string",
+    "Default": ""
+  },
+  "NgTestScript": {
+    "Type": "string",
+    "Default": ""
+  }
+}

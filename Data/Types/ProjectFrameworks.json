@@ -1,0 +1,30 @@
+[
+  {
+    "Label": "NULL",
+    "Value": "NULL"
+  },
+  {
+    "Label": "Caddy",
+    "Value": "caddy"
+  },
+  {
+    "Label": "Angular",
+    "Value": "ng"
+  },
+  {
+    "Label": ".NET",
+    "Value": "dotnet"
+  },
+  {
+    "Label": "Java",
+    "Value": "java"
+  },
+  {
+    "Label": "Unity",
+    "Value": "unity"
+  },
+  {
+    "Label": "Terraform",
+    "Value": "terraform"
+  }
+]
