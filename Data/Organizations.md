@@ -17,8 +17,4 @@ Running organization commands will run all suites for the organization. This is 
 - Use relative paths in organization configs.
 
 ## List
-Considera
-
-Leprechaun
-
-Vanguard
+Leprechaun (lpre)

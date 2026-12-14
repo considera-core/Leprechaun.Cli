@@ -1,7 +1,0 @@
-ProjectIdentifier,DependencyIdentifier,CheckFirst
-gui,bff,true
-gui,proxy,true
-bff,gui,true
-bff,proxy,true
-proxy,bff,true
-proxy,gui,true

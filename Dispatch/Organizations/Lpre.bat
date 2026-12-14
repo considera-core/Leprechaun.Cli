@@ -1,5 +1,5 @@
-:: ConsideraWeb <MODULE> <ACTION> <ARGS...> <FLAGS...>
-:: -- Suite entry point for Considera's ConsideraWeb.
+:: Lpre <MODULE> <ACTION> <ARGS...> <FLAGS...>
+:: -- Suite entry point for Leprechaun's lpre.
 :: -- Thin shim: the entry depth is what tells FnEtcDispatch how to read the
 :: -- positional prefix before MODULE. See Docs.md "Schema".
 
