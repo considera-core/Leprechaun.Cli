@@ -8,6 +8,10 @@
     "Value": "Server"
   },
   {
+    "Label": "Fullstack (Server and Client in one repository)",
+    "Value": "Fullstack"
+  },
+  {
     "Label": "Lambda",
     "Value": "Lambda"
   },

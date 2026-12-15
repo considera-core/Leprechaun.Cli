@@ -112,11 +112,11 @@ $changes = @(
         -Rows @("lpre,Leprechaun,Leprechaun,Leprechaun GUI with its BFF and proxy,Leprechaun,true")
 
     Add-MissingCsvRows -Path (Join-Path $suitePath "Projects.csv") `
-        -Header "ProjectIdentifier,ProjectFriendlyIdentifier,ProjectFrameworkIdentifier,ProjectFriendlyName,ProjectType,ProjectDescription,ProjectRootPath,ProjectHomeBranch,IsExternal,AwsProfile,NgLaunchScript,NgInstallScript,NgTestScript" `
+        -Header "ProjectIdentifier,ProjectFriendlyIdentifier,ProjectFrameworkIdentifier,ProjectFriendlyName,ProjectType,ProjectDescription,ProjectRootPath,ProjectHomeBranch,IsExternal,AwsProfile,NgLaunchScript,NgInstallScript,NgTestScript,ProjectServerRootPath,ProjectClientRootPath" `
         -Rows @(
-            "gui,Leprechaun.Gui,ng,LeprechaunGui,Client,Angular GUI for Leprechaun.Cli,Leprechaun.Gui,master,false,NULL,root-run,root-install,root-test",
-            "bff,Leprechaun.Bff,dotnet,LeprechaunBff,Server,ASP.NET BFF that runs Leprechaun.Cli commands for the GUI,Leprechaun.Bff,main,false,NULL,,,",
-            "proxy,Leprechaun.Proxy,caddy,LeprechaunProxy,Misc,Caddy reverse proxy for local.leprechaun.dev,Leprechaun.Proxy,master,true,NULL,,,"
+            "gui,Leprechaun.Gui,ng,LeprechaunGui,Client,Angular GUI for Leprechaun.Cli,Leprechaun.Gui,master,false,NULL,root-run,root-install,root-test,NULL,NULL",
+            "bff,Leprechaun.Bff,dotnet,LeprechaunBff,Server,ASP.NET BFF that runs Leprechaun.Cli commands for the GUI,Leprechaun.Bff,main,false,NULL,,,,NULL,NULL",
+            "proxy,Leprechaun.Proxy,caddy,LeprechaunProxy,Misc,Caddy reverse proxy for local.leprechaun.dev,Leprechaun.Proxy,master,true,NULL,,,,NULL,NULL"
         )
 
     # Every project depends on the other two, so launching any of them with --deps starts all three.

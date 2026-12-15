@@ -22,9 +22,12 @@ CALL FnEtcResolveOrganization "%Input_OrgId%"
 CALL FnEtcResolveSuite "%Input_OrgId%" "%Input_SuiteId%"
 CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
 IF ERRORLEVEL 1 EXIT /B 1
+:: The client path is the project path unless the project sets a client root (Fullstack).
+CALL FnEtcResolveProjectPath
+IF ERRORLEVEL 1 EXIT /B 1
 
 ECHO Opening Webstorm IDE for %Input_OrgId%/%Input_SuiteId%/%Input_ProjectId%
-START "" webstorm64.exe "%Output_Resolved_OrgRootPath%\%Output_Resolved_SuiteRootPath%\%Output_Resolved_ProjectRootPath%"
+START "" webstorm64.exe "%Output_Resolved_ProjectClientPath%"
 IF ERRORLEVEL 1 EXIT /B 1
 
 EXIT /B 0

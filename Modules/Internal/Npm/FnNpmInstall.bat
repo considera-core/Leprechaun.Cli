@@ -31,7 +31,7 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
         CALL FnEtcResolveProjectPath
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project path" & GOTO DESTRUCTOR
-        PUSHD "!Output_Resolved_ProjectPath!"
+        PUSHD "!Output_Resolved_ProjectClientPath!"
         CALL npm run root-install || CALL npm i
         POPD
     )

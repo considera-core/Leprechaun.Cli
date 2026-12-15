@@ -1,0 +1,41 @@
+name: CI | Publish
+
+# master releases 1.2.3: tags and creates a GitHub release. Any other branch tags 1.2.3-N.BRANCH-NAME as a GitHub
+# prerelease, each push bumping the previous one; cleanup.yaml deletes them when the branch's pull request closes.
+# Same versioning as Leprechaun.Gui (see release/release.cjs); the CLI has nothing to build or deploy, so this only
+# tags. leprechaun version reads these tags.
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress: false
+  group: publish-${{ github.ref }}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: github.actor != 'dependabot[bot]'
+    steps:
+      - id: checkout
+        name: 🔎 Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - id: setup-node
+        name: ⚙️ Setup Node v24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - id: release
+        name: 🚀 Tag Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node release/release.cjs

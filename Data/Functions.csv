@@ -6,12 +6,19 @@ FnAwsSamValidate,Aws,SamValidate,Project,Runs sam validate in projects with a te
 FnAwsSamBuild,Aws,SamBuild,Project,Runs sam build in projects with a template.yaml
 FnAwsSamDeploy,Aws,SamDeploy,Project,Runs sam deploy in projects with a template.yaml
 FnAwsCloudFrontInvalidate,Aws,CloudFrontInvalidate,Project,Invalidates every path of a CloudFront distribution owned by the project stack
-FnAppLaunch,App,Launch,Project,Launches the project app by framework (--deps launches dependencies first)
+FnAwsOpenSearch,Aws,OpenSearch,Suite,Opens OpenSearch Dashboards for an environment in Aws.OpenSearch.csv through an SSM tunnel for VPC domains (--stop to close)
+FnAwsOpenSearchStart,Aws,OpenSearchStart,Root,PowerShell helper that opens the SSM tunnel and hosts entry for a VPC OpenSearch domain
+FnAwsOpenSearchStop,Aws,OpenSearchStop,Root,PowerShell helper that closes the SSM tunnel and removes its hosts entry
+FnAppLaunch,App,Launch,Project,Launches the project app by framework (--deps launches dependencies first and Fullstack launches server and client)
 FnAppRun,App,Run,Project,Launches the project app with its dependencies first (FnAppLaunch --deps)
+FnAppValidate,App,Validate,Project,Checks the project and its server and client roots exist on disk
+FnAppCleanCasing,App,CleanCasing,Project,Scans the Angular client for improper Title Casing and saves a report to the drive .tmp folder (--fix to fix)
+FnAiClaude,Ai,Claude,Project,Opens Claude Code in the project root with an optional first prompt
 FnGitBranch,Git,Branch,Project,Shows the current branch
 FnGitBranches,Git,Branches,Project,Lists recent branches through the recent-branches git alias
 FnGitCommit,Git,Commit,Project,Stages and commits with a message (--push and --state optional)
-FnGitPush,Git,Push,Project,Not implemented
+FnGitPush,Git,Push,Project,Pushes the current branch and sets origin as its upstream when it has none
+FnGitOpen,Git,Open,Project,Opens the PR of the current branch through gh or pushes and starts one when it has new commits
 FnGitExec,Git,Exec,Project,Runs any git command with protected branch guards
 FnGitFetch,Git,Fetch,Project,Fetches from the remote
 FnGitPull,Git,Pull,Project,Pulls the current branch
@@ -27,9 +34,9 @@ FnGitPrs,Git,Prs,Project,Lists open PRs with branch title and link through gh (-
 FnGitEnvs,Git,Envs,Project,Lists repo and environment secrets (masked) and variables through gh
 FnIdeCode,Ide,Code,Project,Opens the project in VS Code
 FnIdeRider,Ide,Rider,Project,Opens the project in Rider
-FnIdeWebstorm,Ide,Webstorm,Project,Opens the project in WebStorm
+FnIdeWebstorm,Ide,Webstorm,Project,Opens the project client in WebStorm
 FnIdeClion,Ide,Clion,Project,Opens the project in CLion
-FnIdeJetbrains,Ide,Jetbrains,Project,Opens WebStorm for Client projects and Rider otherwise (--debug attaches)
+FnIdeJetbrains,Ide,Jetbrains,Project,Opens WebStorm for Client projects and both for Fullstack and Rider otherwise (--debug attaches)
 FnIdeRiderDebug,Ide,RiderDebug,Project,Attaches the Rider debugger to the running dotnet process of the project
 FnNgBump,Ng,Bump,Project,Updates Angular CLI and core to a version in Angular projects
 FnNpmAudit,Npm,Audit,Project,Runs npm audit (--fix to fix)
@@ -68,6 +75,7 @@ FnEtcEnvGetCachePath,Etc,EnvGetCachePath,Root,Resolves the cache index directory
 FnEtcEnvGetConfigPath,Etc,EnvGetConfigPath,Root,Resolves the config file path
 FnEtcEnvGetDataPath,Etc,EnvGetDataPath,Root,Resolves the Data directory path
 FnEtcEnvGetRootRepoPath,Etc,EnvGetRootRepoPath,Root,Resolves the repository root path
+FnEtcEnvLoadDotEnv,Etc,EnvLoadDotEnv,Root,Loads the project .env (ProjectDotEnvPath or the first found within two levels) into the caller
 FnEtcExecFramework,Etc,ExecFramework,Root,Runs the resolved project by framework
 FnEtcFlags,Etc,Flags,Root,Splits arguments from known parameters
 FnEtcFlagsContains,Etc,FlagsContains,Root,Checks whether a flag was passed

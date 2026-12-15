@@ -25,7 +25,7 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
     CALL FnEtcFlagsContains --help
     IF ERRORLEVEL 1 (
         ECHO "Usage: FnIdeJetbrains <OrgId> <SuiteId> <ProjectId> [Flags]"
-        ECHO "Opens the JetBrains IDE for the project type: WebStorm for Client projects, Rider otherwise."
+        ECHO "Opens the JetBrains IDE for the project type: WebStorm for Client projects, both for Fullstack projects, Rider otherwise."
         ECHO "Flags:"
         ECHO "  --here      Run in the current directory"
         ECHO "  --debug     Attach the Rider debugger to the running process instead of opening the IDE"
@@ -46,6 +46,9 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project %Input_SuiteId%/%Input_ProjectId%" & GOTO :DESTRUCTOR
         IF /I "!Output_Resolved_ProjectType!"=="Client" (
             CALL FnIdeWebstorm "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
+        ) ELSE IF /I "!Output_Resolved_ProjectType!"=="Fullstack" (
+            CALL FnIdeWebstorm "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
+            CALL FnIdeRider "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
         ) ELSE (
             CALL FnIdeRider "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
         )

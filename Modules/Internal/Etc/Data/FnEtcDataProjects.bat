@@ -12,16 +12,23 @@
 :: --   Output_Data_Project<Index>Identifier     (ProjectFriendlyIdentifier) directory name
 :: --   Output_Data_Project<Index>FrameworkId    (ProjectFrameworkIdentifier) framework identifier
 :: --   Output_Data_Project<Index>Name           (ProjectFriendlyName) friendly name
-:: --   Output_Data_Project<Index>Type           (ProjectType) Server, Client or Misc
+:: --   Output_Data_Project<Index>Type           (ProjectType) Client, Server, Fullstack, Lambda, Unity or Misc
 :: --   Output_Data_Project<Index>Description    (ProjectDescription) description of the project
 :: --   Output_Data_Project<Index>RootPath       (ProjectRootPath) root path, relative to the suite
 :: --   Output_Data_Project<Index>HomeBranch     (ProjectHomeBranch) the branch considered as the home branch for the project
 :: --   Output_Data_Project<Index>IsExternal     (IsExternal) true or false
 :: --   Output_Data_Project<Index>AwsProfile     (AwsProfile) AWS profile name, or NULL / blank for the project identifier
+:: --   Output_Data_Project<Index>NgLaunchScript (NgLaunchScript) npm script that serves the Angular app, or NULL
+:: --   Output_Data_Project<Index>NgInstallScript (NgInstallScript) npm script that installs the Angular app, or NULL
+:: --   Output_Data_Project<Index>NgTestScript   (NgTestScript) npm script that tests the Angular app, or NULL
+:: --   Output_Data_Project<Index>ServerRootPath (ProjectServerRootPath) server root, relative to the project, or NULL for the project root
+:: --   Output_Data_Project<Index>ClientRootPath (ProjectClientRootPath) client root, relative to the project, or NULL for the project root
+:: --   Output_Data_Project<Index>DotEnvPath     (ProjectDotEnvPath) .env file the server loads, relative to the project or absolute, or NULL to search
 :: --   Output_Data_Project<Index>SuiteId        (FK) owning suite command identifier
 :: -- Cache keys:
 :: --   Projects{,Internal,External,Count}[<OrgId>][<SuiteId>],
-:: --   Project{Id,Identifier,FrameworkId,Name,Type,Description,RootPath,HomeBranch,IsExternal,AwsProfile,SuiteId}[<OrgId>][<SuiteId>][<ProjectId>]
+:: --   Project{Id,Identifier,FrameworkId,Name,Type,Description,RootPath,HomeBranch,IsExternal,AwsProfile,
+:: --           NgLaunchScript,NgInstallScript,NgTestScript,ServerRootPath,ClientRootPath,DotEnvPath,SuiteId}[<OrgId>][<SuiteId>][<ProjectId>]
 
 @ECHO OFF
 
@@ -56,7 +63,7 @@ GOTO DONE
     SET "Local_Prefix=Output_Data_Project%Output_Data_ProjectsCount%"
     SET "Local_Selector=[%Input_OrgId%][%Input_SuiteId%][%~1]"
     SET "%Local_Prefix%Id=%~1"
-    FOR %%F IN (Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile) DO CALL :FIELD %%F
+    FOR %%F IN (Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO CALL :FIELD %%F
     SET "%Local_Prefix%SuiteId=%Input_SuiteId%"
     SET /A Output_Data_ProjectsCount+=1
     SET "Local_Prefix="
@@ -77,45 +84,13 @@ IF ERRORLEVEL 1 SET "Local_ProjectsIndexMode=" & EXIT /B 1
 CALL FnEtcResolveSuite "%Input_OrgId%" "%Input_SuiteId%"
 IF ERRORLEVEL 1 SET "Local_ProjectsIndexMode=" & EXIT /B 1
 
-:: MAPPING(A: Id, B: Identifier, C: FrameworkId, D: Name, E: Type, F: Description, G: RootPath, H: HomeBranch, I: IsExternal, J: AwsProfile)
-:: FOR /F skips empty fields, so columns A to J must never be empty (write NULL). Only the Ng scripts after them may be
+:: MAPPING(A: Id, B: Identifier, C: FrameworkId, D: Name, E: Type, F: Description, G: RootPath, H: HomeBranch,
+::         I: IsExternal, J: AwsProfile, K: NgLaunchScript, L: NgInstallScript, M: NgTestScript,
+::         N: ServerRootPath, O: ClientRootPath, P: DotEnvPath)
+:: Each row goes through :ROW, which fills empty fields with NULL before splitting, because
+:: FOR /F collapses empty fields and would shift every column after one.
 SET "Local_DataPath=%~dp0..\..\..\..\Data\Organizations\%Output_Resolved_OrgIdentifier%\%Output_Resolved_SuiteIdentifier%\Projects.csv"
-FOR /F "usebackq skip=1 tokens=1-10 delims=, eol=#" %%a IN ("%Local_DataPath%") DO (
-    IF DEFINED Output_Data_Projects CALL SET "Output_Data_Projects=%%Output_Data_Projects%% %%a"
-    IF NOT DEFINED Output_Data_Projects SET "Output_Data_Projects=%%a"
-    IF /I "%%i"=="true" (
-        IF DEFINED Output_Data_ProjectsExternal CALL SET "Output_Data_ProjectsExternal=%%Output_Data_ProjectsExternal%% %%a"
-        IF NOT DEFINED Output_Data_ProjectsExternal SET "Output_Data_ProjectsExternal=%%a"
-    ) ELSE (
-        IF DEFINED Output_Data_ProjectsInternal CALL SET "Output_Data_ProjectsInternal=%%Output_Data_ProjectsInternal%% %%a"
-        IF NOT DEFINED Output_Data_ProjectsInternal SET "Output_Data_ProjectsInternal=%%a"
-    )
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%Id=%%a"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%Identifier=%%b"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%FrameworkId=%%c"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%Name=%%d"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%Type=%%e"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%Description=%%f"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%RootPath=%%g"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%HomeBranch=%%h"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%IsExternal=%%i"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%AwsProfile=%%j"
-    CALL SET "Output_Data_Project%%Output_Data_ProjectsCount%%SuiteId=%Input_SuiteId%"
-    SET /A Output_Data_ProjectsCount+=1
-    IF DEFINED Local_ProjectsIndexMode (
-        CALL FnEtcCacheSet "ProjectId[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%a"
-        CALL FnEtcCacheSet "ProjectIdentifier[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%b"
-        CALL FnEtcCacheSet "ProjectFrameworkId[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%c"
-        CALL FnEtcCacheSet "ProjectName[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%d"
-        CALL FnEtcCacheSet "ProjectType[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%e"
-        CALL FnEtcCacheSet "ProjectDescription[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%f"
-        CALL FnEtcCacheSet "ProjectRootPath[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%g"
-        CALL FnEtcCacheSet "ProjectHomeBranch[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%h"
-        CALL FnEtcCacheSet "ProjectIsExternal[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%i"
-        CALL FnEtcCacheSet "ProjectAwsProfile[%Input_OrgId%][%Input_SuiteId%][%%a]" "%%j"
-        CALL FnEtcCacheSet "ProjectSuiteId[%Input_OrgId%][%Input_SuiteId%][%%a]" "%Input_SuiteId%"
-    )
-)
+FOR /F "usebackq skip=1 delims= eol=#" %%a IN ("%Local_DataPath%") DO CALL :ROW "%%a"
 IF DEFINED Local_ProjectsIndexMode (
     CALL FnEtcCacheSet "Projects[%Input_OrgId%][%Input_SuiteId%]" "%Output_Data_Projects%"
     CALL FnEtcCacheSet "ProjectsInternal[%Input_OrgId%][%Input_SuiteId%]" "%Output_Data_ProjectsInternal%"
@@ -126,6 +101,63 @@ IF DEFINED Local_ProjectsIndexMode (
 IF NOT DEFINED Output_Data_Projects CALL FnEtcLogWarning %~n0 "No projects found in %Local_DataPath%" & SET "Local_ProjectsIndexMode=" & EXIT /B 1
 
 SET "Output_Data_ProjectsSuiteId=%Input_SuiteId%"
+GOTO DONE
+
+:: ROW <Line>
+:ROW
+    SET "Local_Row=%~1"
+    IF NOT DEFINED Local_Row EXIT /B 0
+    :: Twice, because one pass over ",,," only fills every other gap.
+    SET "Local_Row=%Local_Row:,,=,NULL,%"
+    SET "Local_Row=%Local_Row:,,=,NULL,%"
+    IF "%Local_Row:~-1%"=="," SET "Local_Row=%Local_Row%NULL"
+    FOR /F "tokens=1-16 delims=," %%a IN ("%Local_Row%") DO (
+        SET "Local_RowId=%%a"
+        SET "Local_RowIdentifier=%%b"
+        SET "Local_RowFrameworkId=%%c"
+        SET "Local_RowName=%%d"
+        SET "Local_RowType=%%e"
+        SET "Local_RowDescription=%%f"
+        SET "Local_RowRootPath=%%g"
+        SET "Local_RowHomeBranch=%%h"
+        SET "Local_RowIsExternal=%%i"
+        SET "Local_RowAwsProfile=%%j"
+        SET "Local_RowNgLaunchScript=%%k"
+        SET "Local_RowNgInstallScript=%%l"
+        SET "Local_RowNgTestScript=%%m"
+        SET "Local_RowServerRootPath=%%n"
+        SET "Local_RowClientRootPath=%%o"
+        SET "Local_RowDotEnvPath=%%p"
+    )
+    SET "Local_Row="
+    :: Columns a row leaves off the end read as NULL, so older files still load.
+    FOR %%F IN (AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO CALL :DEFAULTNULL %%F
+
+    IF DEFINED Output_Data_Projects SET "Output_Data_Projects=%Output_Data_Projects% %Local_RowId%"
+    IF NOT DEFINED Output_Data_Projects SET "Output_Data_Projects=%Local_RowId%"
+    IF /I "%Local_RowIsExternal%"=="true" (
+        IF DEFINED Output_Data_ProjectsExternal CALL SET "Output_Data_ProjectsExternal=%%Output_Data_ProjectsExternal%% %Local_RowId%"
+        IF NOT DEFINED Output_Data_ProjectsExternal SET "Output_Data_ProjectsExternal=%Local_RowId%"
+    ) ELSE (
+        IF DEFINED Output_Data_ProjectsInternal CALL SET "Output_Data_ProjectsInternal=%%Output_Data_ProjectsInternal%% %Local_RowId%"
+        IF NOT DEFINED Output_Data_ProjectsInternal SET "Output_Data_ProjectsInternal=%Local_RowId%"
+    )
+    SET "Local_Prefix=Output_Data_Project%Output_Data_ProjectsCount%"
+    FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO (
+        CALL SET "%Local_Prefix%%%F=%%Local_Row%%F%%"
+        IF DEFINED Local_ProjectsIndexMode CALL FnEtcCacheSet "Project%%F[%Input_OrgId%][%Input_SuiteId%][%Local_RowId%]" "%%Local_Row%%F%%"
+    )
+    SET "%Local_Prefix%SuiteId=%Input_SuiteId%"
+    IF DEFINED Local_ProjectsIndexMode CALL FnEtcCacheSet "ProjectSuiteId[%Input_OrgId%][%Input_SuiteId%][%Local_RowId%]" "%Input_SuiteId%"
+    SET /A Output_Data_ProjectsCount+=1
+    SET "Local_Prefix="
+    FOR %%F IN (Id Identifier FrameworkId Name Type Description RootPath HomeBranch IsExternal AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO SET "Local_Row%%F="
+    EXIT /B 0
+
+:: DEFAULTNULL <Field>
+:DEFAULTNULL
+    IF NOT DEFINED Local_Row%1 SET "Local_Row%1=NULL"
+    EXIT /B 0
 
 :DONE
 SET "Local_ProjectsIndexMode="

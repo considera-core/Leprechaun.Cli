@@ -13,6 +13,12 @@
 :: --   Output_Resolved_ProjectHomeBranch    (ProjectHomeBranch) home branch
 :: --   Output_Resolved_ProjectIsExternal    (IsExternal) true or false
 :: --   Output_Resolved_ProjectAwsProfile    (AwsProfile) AWS profile name, or NULL / blank for the project identifier
+:: --   Output_Resolved_ProjectNgLaunchScript   (NgLaunchScript) npm script that serves the Angular app, or NULL
+:: --   Output_Resolved_ProjectNgInstallScript  (NgInstallScript) npm script that installs the Angular app, or NULL
+:: --   Output_Resolved_ProjectNgTestScript     (NgTestScript) npm script that tests the Angular app, or NULL
+:: --   Output_Resolved_ProjectServerRootPath   (ProjectServerRootPath) server root relative to the project, or NULL
+:: --   Output_Resolved_ProjectClientRootPath   (ProjectClientRootPath) client root relative to the project, or NULL
+:: --   Output_Resolved_ProjectDotEnvPath       (ProjectDotEnvPath) .env file relative to the project or absolute, or NULL
 
 @ECHO OFF
 
@@ -43,10 +49,8 @@ IF NOT DEFINED Local_ProjectMiss (
     SET "Output_Resolved_ProjectRootPath=%Output_Cache_ProjectRootPath%"
     SET "Output_Resolved_ProjectHomeBranch=%Output_Cache_ProjectHomeBranch%"
     SET "Output_Resolved_ProjectIsExternal=%Output_Cache_ProjectIsExternal%"
-    :: Optional, so an index built before the AwsProfile column still resolves (as blank)
-    SET "Output_Cache_ProjectAwsProfile="
-    CALL FnEtcCacheGet ProjectAwsProfile "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]"
-    CALL SET "Output_Resolved_ProjectAwsProfile=%%Output_Cache_ProjectAwsProfile%%"
+    :: Optional, so an index built before these columns still resolves (as blank)
+    FOR %%F IN (AwsProfile NgLaunchScript NgInstallScript NgTestScript ServerRootPath ClientRootPath DotEnvPath) DO CALL :OPTIONAL %%F
     EXIT /B 0
 )
 SET "Local_ProjectMiss="
@@ -78,6 +82,12 @@ FOR %%x IN (%Output_Data_Projects%) DO (
             SET "Local_ProjectIsExternal=!Output_Data_Project%%nIsExternal!"
             SET "Local_ProjectAwsProfile=!Output_Data_Project%%nAwsProfile!"
             SET "Local_ProjectRootPath=!Output_Data_Project%%nRootPath!"
+            SET "Local_ProjectNgLaunchScript=!Output_Data_Project%%nNgLaunchScript!"
+            SET "Local_ProjectNgInstallScript=!Output_Data_Project%%nNgInstallScript!"
+            SET "Local_ProjectNgTestScript=!Output_Data_Project%%nNgTestScript!"
+            SET "Local_ProjectServerRootPath=!Output_Data_Project%%nServerRootPath!"
+            SET "Local_ProjectClientRootPath=!Output_Data_Project%%nClientRootPath!"
+            SET "Local_ProjectDotEnvPath=!Output_Data_Project%%nDotEnvPath!"
         )
     )
 )
@@ -92,8 +102,23 @@ ENDLOCAL ^
     & SET "Output_Resolved_ProjectHomeBranch=%Local_ProjectHomeBranch%" ^
     & SET "Output_Resolved_ProjectIsExternal=%Local_ProjectIsExternal%" ^
     & SET "Output_Resolved_ProjectAwsProfile=%Local_ProjectAwsProfile%" ^
-    & SET "Output_Resolved_ProjectRootPath=%Local_ProjectRootPath%"
+    & SET "Output_Resolved_ProjectRootPath=%Local_ProjectRootPath%" ^
+    & SET "Output_Resolved_ProjectNgLaunchScript=%Local_ProjectNgLaunchScript%" ^
+    & SET "Output_Resolved_ProjectNgInstallScript=%Local_ProjectNgInstallScript%" ^
+    & SET "Output_Resolved_ProjectNgTestScript=%Local_ProjectNgTestScript%" ^
+    & SET "Output_Resolved_ProjectServerRootPath=%Local_ProjectServerRootPath%" ^
+    & SET "Output_Resolved_ProjectClientRootPath=%Local_ProjectClientRootPath%" ^
+    & SET "Output_Resolved_ProjectDotEnvPath=%Local_ProjectDotEnvPath%"
 
 IF NOT DEFINED Output_Resolved_ProjectId CALL FnEtcLogError %~n0 "Unknown project %Input_ProjectId%" & EXIT /B 1
 
 EXIT /B 0
+
+:: OPTIONAL <Field>
+:: Kept out of a FOR body: a caller's FOR variable named O would otherwise be substituted
+:: into %Output_Cache_...% here.
+:OPTIONAL
+    SET "Output_Cache_Project%1="
+    CALL FnEtcCacheGet Project%1 "[%Input_OrgId%][%Input_SuiteId%][%Input_ProjectId%]"
+    CALL SET "Output_Resolved_Project%1=%%Output_Cache_Project%1%%"
+    EXIT /B 0

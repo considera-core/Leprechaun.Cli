@@ -46,12 +46,12 @@ SETLOCAL EnableExtensions EnableDelayedExpansion
         CALL FnEtcResolveProject "%Input_OrgId%" "%Input_SuiteId%" "%Input_ProjectId%"
         CALL FnEtcResolveProjectPath
         IF ERRORLEVEL 1 SET "Local_Error=Failed to resolve project path" & GOTO :DESTRUCTOR
-        IF NOT EXIST "!Output_Resolved_ProjectPath!\package.json" (
+        IF NOT EXIST "!Output_Resolved_ProjectClientPath!\package.json" (
             CALL FnEtcLogInfo %~n0 "No package.json in %Input_SuiteId%/%Input_ProjectId%, skipping"
             GOTO :DESTRUCTOR
         )
         CALL FnEtcLogInfo %~n0 "Running npm !Input_Command! in %Input_SuiteId%/%Input_ProjectId%"
-        PUSHD "!Output_Resolved_ProjectPath!"
+        PUSHD "!Output_Resolved_ProjectClientPath!"
         CALL npm !Input_Command!
         POPD
     ) ELSE (
