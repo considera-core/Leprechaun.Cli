@@ -13,6 +13,8 @@ param
 # --    leprechaun suite and that suite's gui, bff and proxy projects with their dependencies and modules.
 # --    Existing rows are left alone; only missing rows (and files) are added. Reindexes when anything changed
 # --    or the index does not know the suite yet.
+# --    Bff, Gui and Proxy always live in <drive>\Environments\Considera\Dev\Leprechaun, wherever this CLI (a
+# --    fork, say) lives, so this fails when the lpre data points anywhere else.
 # -- 2. Runs Leprechaun.Proxy\Setup-LeprechaunProxy.ps1 elevated when the local.leprechaun.dev certificate or
 # --    hosts entry is missing.
 # -- 3. Launches Leprechaun.Proxy, Leprechaun.Bff and Leprechaun.Gui, each in its own tab through FnAppLaunch,
@@ -24,12 +26,15 @@ param
 # --   --help        show usage
 
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot\_Leprechaun-Common.ps1"
+Set-LeprechaunLogName "Leprechaun-Gui"
 
-$cliRoot = Split-Path -Parent $PSScriptRoot
-$leprechaunRoot = Split-Path -Parent $cliRoot
-$dataRoot = Join-Path $cliRoot "Data"
+$cliRoot = $LeprechaunCliRoot
+$dataRoot = $LeprechaunDataRoot
 $cacheRoot = "C:\.leprechaun\Leprechaun.Cli\cache"
-$proxyRoot = Join-Path $leprechaunRoot "Leprechaun.Proxy"
+# Bff, Gui and Proxy always live in the Leprechaun suite folder, not next to this CLI: a fork can be anywhere.
+$suitePath = Get-LeprechaunSuitePath
+$proxyRoot = Join-Path $suitePath "Leprechaun.Proxy"
 $hostName = "local.leprechaun.dev"
 $url = "https://${hostName}:4443/leprechaun/"
 $timeoutSeconds = 300
@@ -105,11 +110,11 @@ $suitePath = Join-Path $dataRoot "Organizations\Leprechaun\Leprechaun"
 $changes = @(
     Add-MissingCsvRows -Path (Join-Path $dataRoot "Organizations.csv") `
         -Header "OrganizationCommandIdentifier,OrganizationFriendlyIdentifier,OrganizationFriendlyName,OrganizationDescription,OrganizationRootPath" `
-        -Rows @("lpre,Leprechaun,Leprechaun,Leprechaun CLI and its local apps,/Environments/Considera/Dev")
+        -Rows @("lpre,Leprechaun,Leprechaun,Leprechaun CLI and its local apps,$LeprechaunOrgRoot")
 
     Add-MissingCsvRows -Path (Join-Path $dataRoot "Organizations\Leprechaun\Suites.csv") `
         -Header "SuiteCommandIdentifier,SuiteFriendlyIdentifier,SuiteFriendlyName,SuiteDescription,SuiteRootPath,Active" `
-        -Rows @("lpre,Leprechaun,Leprechaun,Leprechaun GUI with its BFF and proxy,Leprechaun,true")
+        -Rows @("lpre,Leprechaun,Leprechaun,Leprechaun GUI with its BFF and proxy,$LeprechaunSuiteRoot,true")
 
     Add-MissingCsvRows -Path (Join-Path $suitePath "Projects.csv") `
         -Header "ProjectIdentifier,ProjectFriendlyIdentifier,ProjectFrameworkIdentifier,ProjectFriendlyName,ProjectType,ProjectDescription,ProjectRootPath,ProjectHomeBranch,IsExternal,AwsProfile,NgLaunchScript,NgInstallScript,NgTestScript,ProjectServerRootPath,ProjectClientRootPath" `
@@ -153,6 +158,15 @@ if ($changes -contains $true -or -not $indexed)
 else
 {
     Write-Info "Leprechaun organization data is up to date"
+}
+
+# Existing rows are left alone, so one pointing the suite elsewhere (at a fork, say) would make FnAppLaunch look
+# for the apps in the wrong place.
+$suiteDataPath = Get-LeprechaunSuiteDataPath
+if ($suiteDataPath -and $suiteDataPath.TrimEnd("\") -ne $suitePath.TrimEnd("\"))
+{
+    Write-Fail "$(Join-Path $dataRoot 'Organizations.csv') puts the Leprechaun suite at $suiteDataPath, but Bff, Gui and Proxy live in $suitePath. Set the lpre OrganizationRootPath to $LeprechaunOrgRoot (and the lpre SuiteRootPath to $LeprechaunSuiteRoot), then rerun leprechaun gui"
+    exit 1
 }
 
 if ($bootstrapOnly) { exit 0 }

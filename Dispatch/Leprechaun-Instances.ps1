@@ -1,13 +1,13 @@
 [OutputType([void])]
 param
 (
-    # leprechaun instances [view | active | pick [<N|P|I>] | upgrade-from-base [<N|P|I>]] [--detailed] [--into <Branch>] [--root <Path>] [--offline] [--help]
+    # leprechaun instances [view | active | pick [<N|P|I>] | upgrade [<N|P|I>]] [--detailed] [--root <Path>] [--offline] [--help]
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]] $Arguments
 )
 
 # Leprechaun-Instances
-# leprechaun instances [<Op>] [--detailed] [--into <Branch>] [--root <Path>] [--offline]
+# leprechaun instances [<Op>] [--detailed] [--root <Path>] [--offline]
 # -- Seeks every Leprechaun instance on this machine (Leprechaun.Cli clones and forks, whatever their folder is
 # -- called) and lists them. Only this command and leprechaun integrity search for instances; every other command
 # -- runs from the active instance, the one the bin forwarders route to.
@@ -21,7 +21,8 @@ param
 # --   Active      YES for the instance the bin forwarders route to, else NO
 # --   Version     newest release tag reachable from its checkout (see release/release.cjs)
 # --   Integrity   Ok, or what is off: Misplaced (the base belongs at <drive>\Environments\Considera\Dev\Leprechaun\
-# --               Leprechaun.Cli, a fork at ...\Leprechaun\<Identifier>; leprechaun integrity --fix moves them),
+# --               Leprechaun.Cli, a fork wherever its Config\Lazy.config RootRepoPath says; leprechaun integrity
+# --               --fix moves them),
 # --               Dirty (N), Behind N, Ahead N, Diverged, No upstream, Not a git repo
 # --   Orgs, Suites, Projects   rows in its Data
 # --   --detailed also counts its internal and external modules (folders under Modules\Internal and
@@ -34,21 +35,20 @@ param
 # --                    bin forwarders to route every leprechaun command to it. Asks which when none is given. Runs
 # --                    in a new window once this command has exited, since it rewrites the forwarders this command
 # --                    is running through.
-# --   upgrade-from-base [<N|P|I>]
-# --                    brings a fork up to date with the base's master, as the README describes: a public fork (a
-# --                    GitHub fork of the base) is synced on GitHub with gh repo sync, then its local default branch
-# --                    fast forwards; a private fork (an import), or a public one that has diverged, gets an
-# --                    upstream remote (added when missing), fetches it and merges upstream/master into its default
-# --                    branch, then asks before pushing it to origin. When that branch is not checked out, the merge
-# --                    runs in a temporary worktree, so the current checkout and its uncommitted changes are
-# --                    untouched. A conflicted merge is aborted. Asks which fork when there are several and none is
-# --                    given.
+# --   upgrade [<N|P|I>]
+# --                    brings a fork up to date with the base (there is only one: considera-core/Leprechaun.Cli
+# --                    master). Without <N|P|I> it upgrades the active instance, but only when it is a fork and its
+# --                    checked out branch is missing commits from the base; otherwise it says why and does nothing.
+# --                    The fork gets an upstream remote at the base (added when missing), fetches it and merges
+# --                    upstream/master into its checked out branch without committing (git merge --no-commit
+# --                    --no-ff), so the upgrade is left as uncommitted changes to review and commit (or drop with
+# --                    git merge --abort). Conflicts are left in place to resolve. Refuses a fork with uncommitted
+# --                    changes. Upgrading the instance running this command happens in a new window once this
+# --                    command has exited, since the merge rewrites the batch files it is running through.
 # -- Flags:
-# --   --detailed       adds the module and command counts (view, active, and the list pick and upgrade-from-base show)
-# --   --into <Branch>  upgrade-from-base only: upgrade this branch of the fork instead of its default branch (always
-# --                    merged locally; it does not need to exist on origin yet)
+# --   --detailed       adds the module and command counts (view, active, and the list pick and upgrade show)
 # --   --root <Path>    also search this folder (repeatable; not with active)
-# --   --offline        do not fetch, so Behind is as of the last fetch
+# --   --offline        do not fetch, so Behind (and what upgrade finds missing) is as of the last fetch
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\_Leprechaun-Common.ps1"
@@ -56,19 +56,19 @@ Set-LeprechaunLogName "Leprechaun-Instances"
 
 function Show-Usage
 {
-    Write-Host "Usage: leprechaun instances [<Op>] [--detailed] [--into <Branch>] [--root <Path>] [--offline]"
+    Write-Host "Usage: leprechaun instances [<Op>] [--detailed] [--root <Path>] [--offline]"
     Write-Host "  Ops (view when none is given):"
     Write-Host "    view                          list every instance"
     Write-Host "    active                        only the active instance (no search)"
     Write-Host "    pick [<N|P|I>]                reinstall from an instance so every leprechaun command routes to it"
-    Write-Host "    upgrade-from-base [<N|P|I>]   merge the base's master into a fork; forks only"
+    Write-Host "    upgrade [<N|P|I>]             merge the base's master into a fork's checked out branch, uncommitted"
+    Write-Host "                                  (the active instance when it is a fork that is out of sync)"
     Write-Host "    N|P|I                         an instance number, path or identifier (Vanguard.Leprechaun.Cli, or just Vanguard)"
     Write-Host "  Flags:"
     Write-Host "    --detailed        also count internal and external modules and commands"
-    Write-Host "    --into <Branch>   upgrade-from-base: merge into this branch instead of the default"
     Write-Host "    --root <Path>     also search this folder (repeatable)"
     Write-Host "    --offline         do not fetch before checking for incoming changes"
-    Write-Host "  e.g. leprechaun instances upgrade-from-base Vanguard --into v2-sync"
+    Write-Host "  e.g. leprechaun instances upgrade, or leprechaun instances upgrade Vanguard"
 }
 
 # ARGUMENTS
@@ -76,7 +76,6 @@ function Show-Usage
 $op = $null
 $target = $null
 $detailed = $false
-$into = $null
 $offline = $false
 $extraRoots = @()
 for ($i = 0; $i -lt $Arguments.Count; $i++)
@@ -91,10 +90,8 @@ for ($i = 0; $i -lt $Arguments.Count; $i++)
         '^--detailed$' { $detailed = $true; continue }
         '^--offline$' { $offline = $true; continue }
         '^--into$' {
-            if (-not $next -or $next.StartsWith("--")) { Write-LeprechaunFail "--into needs a branch"; exit 1 }
-            $into = $next
-            $i++
-            continue
+            Write-LeprechaunFail "--into is gone: upgrade applies to the fork's checked out branch, so switch to the branch first"
+            exit 1
         }
         '^--root$' {
             if (-not $next -or $next.StartsWith("--")) { Write-LeprechaunFail "--root needs a path"; exit 1 }
@@ -104,7 +101,7 @@ for ($i = 0; $i -lt $Arguments.Count; $i++)
             continue
         }
         # These were flags before they became ops.
-        '^--(view|active|pick|upgrade-from-base)$' {
+        '^--(view|active|pick|upgrade)$' {
             Write-LeprechaunFail "$argument is an op now: leprechaun instances $($argument.Substring(2)) ..."
             exit 1
         }
@@ -116,14 +113,19 @@ for ($i = 0; $i -lt $Arguments.Count; $i++)
             if (-not $op)
             {
                 $op = $argument.ToLowerInvariant()
-                if ($op -notin @("view", "active", "pick", "upgrade-from-base"))
+                if ($op -eq "upgrade-from-base")
                 {
-                    Write-LeprechaunFail "Unknown op '$argument'. Expected view, active, pick or upgrade-from-base"
+                    Write-LeprechaunFail "upgrade-from-base is now upgrade: leprechaun instances upgrade [<N|P|I>]"
+                    exit 1
+                }
+                if ($op -notin @("view", "active", "pick", "upgrade"))
+                {
+                    Write-LeprechaunFail "Unknown op '$argument'. Expected view, active, pick or upgrade"
                     exit 1
                 }
                 continue
             }
-            if (-not $target -and $op -in @("pick", "upgrade-from-base")) { $target = $argument; continue }
+            if (-not $target -and $op -in @("pick", "upgrade")) { $target = $argument; continue }
             Write-LeprechaunFail "Unexpected argument '$argument'. Run leprechaun instances --help"
             exit 1
         }
@@ -132,17 +134,12 @@ for ($i = 0; $i -lt $Arguments.Count; $i++)
 if (-not $op) { $op = "view" }
 $activeOnly = $op -eq "active"
 $pick = $op -eq "pick"
-$upgrade = $op -eq "upgrade-from-base"
+$upgrade = $op -eq "upgrade"
 $pickValue = $null
 $upgradeValue = $null
 if ($pick) { $pickValue = $target }
 if ($upgrade) { $upgradeValue = $target }
 
-if ($into -and -not $upgrade)
-{
-    Write-LeprechaunFail "--into only goes with upgrade-from-base"
-    exit 1
-}
 if ($activeOnly -and $extraRoots)
 {
     Write-LeprechaunFail "active does not search, so it does not take --root"
@@ -201,164 +198,61 @@ function Invoke-GitLive([string] $Path, [string[]] $GitArguments)
     $LASTEXITCODE
 }
 
-function Get-CommitCount([string] $Path, [string] $Range)
+# The fork to upgrade: $upgradeValue when given, else the active instance (or this one when none is built yet).
+function Select-UpgradeTarget
 {
-    $counted = Invoke-LeprechaunGit $Path @("rev-list", "--count", $Range)
-    if ($counted.ExitCode -ne 0) { return -1 }
-    [int] $counted.Text
-}
-
-function Select-Fork
-{
-    $forks = @($instances | Where-Object { $_.Type -eq "FORK" })
-    if ($forks.Count -eq 0)
+    if ($upgradeValue)
     {
-        Write-LeprechaunFail "No forks found to upgrade"
-        exit 1
+        $match = Find-Instance $upgradeValue
+        if (-not $match)
+        {
+            Write-LeprechaunFail "No instance '$upgradeValue'. Pick a fork by number, path or identifier (e.g. Vanguard.Leprechaun.Cli or Vanguard)"
+            exit 1
+        }
+        return $match
     }
-    $value = $upgradeValue
-    if (-not $value)
-    {
-        if ($forks.Count -eq 1) { return $forks[0] }
-        $value = Read-Host "LeprechaunCLI:Leprechaun-Instances[?]: Upgrade which fork from base? [$(($forks | ForEach-Object { "$($_.Id) ($($_.Identifier))" }) -join ', '), Enter to cancel]"
-        if (-not $value) { Write-LeprechaunInfo "Nothing picked"; exit 0 }
-    }
-    $match = Find-Instance $value
+    $default = $active
+    if (-not $default) { $default = $LeprechaunCliRoot.TrimEnd("\") }
+    $match = $instances | Where-Object { $_.Path -eq $default.TrimEnd("\") } | Select-Object -First 1
     if (-not $match)
     {
-        Write-LeprechaunFail "No instance '$value'. Pick a fork by number, path or identifier (e.g. Vanguard.Leprechaun.Cli or Vanguard)"
-        exit 1
-    }
-    if ($match.Type -ne "FORK")
-    {
-        Write-LeprechaunFail "$($match.Identifier) is the base itself; upgrade-from-base is for forks"
+        Write-LeprechaunFail "The active instance $default was not found. Name a fork: leprechaun instances upgrade <N|P|I>"
         exit 1
     }
     $match
 }
 
-# Public when GitHub says the fork's origin is a fork whose parent is the base; private otherwise (an import, as
-# the README's private usage steps make), and also when gh is missing, since the private steps work for both.
-function Get-ForkKind($Fork)
+# Merges the one base's master into the fork's checked out branch without committing, so the upgrade lands as
+# uncommitted (staged) changes on that branch; committing them records the merge. Only does anything when the
+# fork is out of sync, i.e. its branch is missing commits from the base.
+function Invoke-Upgrade
 {
-    $origin = $instanceFacts[$Fork.Id].Origin
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue))
-    {
-        Write-LeprechaunWarn "gh is not installed, so $($Fork.Identifier) is upgraded with the private fork steps"
-        return "private"
-    }
-    if ($origin -notmatch '^[^/\s]+/[^/\s]+$') { return "private" }
-    $ErrorActionPreference = "Continue"
-    $json = (& gh repo view $origin --json isFork,parent 2>$null) -join "`n"
-    $viewed = $LASTEXITCODE -eq 0
-    $ErrorActionPreference = "Stop"
-    if (-not $viewed -or -not $json)
-    {
-        Write-LeprechaunWarn "gh could not read $origin, so it is upgraded with the private fork steps"
-        return "private"
-    }
-    $repo = $json | ConvertFrom-Json
-    if ($repo.isFork -and $repo.parent -and (Test-LeprechaunBaseRemote "https://github.com/$($repo.parent.owner.login)/$($repo.parent.name)")) { return "public" }
-    "private"
-}
-
-# Fast forwards the local $Branch to origin's, so a merge and push build on what origin already has. Fails
-# (returns $false) when they have diverged.
-function Sync-LocalBranch([string] $Path, [string] $Branch, [string] $Current, [string] $Name)
-{
-    if ((Invoke-LeprechaunGit $Path @("rev-parse", "--verify", "-q", "refs/heads/$Branch")).ExitCode -ne 0)
-    {
-        return (Invoke-LeprechaunGit $Path @("branch", $Branch, "origin/$Branch")).ExitCode -eq 0
-    }
-    $behind = Get-CommitCount $Path "$Branch..origin/$Branch"
-    $ahead = Get-CommitCount $Path "origin/$Branch..$Branch"
-    if ($behind -le 0) { return $true }
-    if ($ahead -gt 0)
-    {
-        Write-LeprechaunFail "$Name's local $Branch and origin/$Branch have diverged (+$ahead -$behind). Reconcile them first"
-        return $false
-    }
-    Write-LeprechaunInfo "Fast forwarding $Name's local $Branch by $behind commit(s) from origin"
-    if ($Current -eq $Branch) { return (Invoke-GitLive $Path @("merge", "--ff-only", "--autostash", "origin/$Branch")) -eq 0 }
-    (Invoke-GitLive $Path @("fetch", ".", "origin/${Branch}:$Branch")) -eq 0
-}
-
-# Merges upstream/<base branch> into $Branch: in place when it is checked out, else in a temporary worktree.
-# Aborts on conflicts. Returns $true when merged.
-function Merge-FromBase([string] $Path, [string] $Branch, [string] $Current, [string] $Name)
-{
-    $baseRef = "upstream/$LeprechaunBaseBranch"
-    $message = "Merge Leprechaun.Cli $LeprechaunBaseBranch into $Branch (leprechaun instances upgrade-from-base)"
-    $mergePath = $Path
-    $worktree = $null
-    if ($Current -ne $Branch)
-    {
-        $worktree = Join-Path $env:TEMP ("leprechaun-upgrade-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
-        Write-LeprechaunInfo "$Name is on $Current, so $Branch is merged in a temporary worktree at $worktree"
-        if ((Invoke-GitLive $Path @("worktree", "add", "--quiet", $worktree, $Branch)) -ne 0)
-        {
-            Write-LeprechaunFail "Could not check $Branch out into a worktree. Is it checked out in another one?"
-            return $false
-        }
-        $mergePath = $worktree
-    }
-
-    try
-    {
-        Write-LeprechaunInfo "Merging $baseRef into $Branch"
-        $mergeArguments = @("merge", "--no-edit", "-m", $message)
-        if (-not $worktree) { $mergeArguments += "--autostash" }
-        if ((Invoke-GitLive $mergePath ($mergeArguments + $baseRef)) -eq 0) { return $true }
-
-        Write-LeprechaunFail "The merge conflicted, so it was aborted and $Branch is unchanged. Merge $baseRef into $Branch yourself to resolve it"
-        Invoke-LeprechaunGit $mergePath @("merge", "--abort") | Out-Null
-        return $false
-    }
-    finally
-    {
-        if ($worktree) { Invoke-LeprechaunGit $Path @("worktree", "remove", "--force", $worktree) | Out-Null }
-    }
-}
-
-function Invoke-UpgradeFromBase
-{
-    $fork = Select-Fork
+    $fork = Select-UpgradeTarget
     $path = $fork.Path
     $name = $fork.Identifier
-    $origin = $instanceFacts[$fork.Id].Origin
+    if ($fork.Type -ne "FORK")
+    {
+        Write-LeprechaunInfo "$name is the base itself, so there is nothing to upgrade it from. Name a fork: leprechaun instances upgrade <N|P|I>"
+        exit 0
+    }
     if (-not (Test-LeprechaunGitRepo $path))
     {
         Write-LeprechaunFail "$name is not a git repo, so it cannot be upgraded"
         exit 1
     }
 
-    $branch = "master"
-    $head = Invoke-LeprechaunGit $path @("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-    if ($head.ExitCode -eq 0 -and $head.Text -match '^origin/(.+)$') { $branch = $Matches[1] }
-    $isDefault = $true
-    if ($into -and $into -ne $branch)
+    $branch = (Invoke-LeprechaunGit $path @("rev-parse", "--abbrev-ref", "HEAD")).Text
+    if ((Invoke-LeprechaunGit $path @("rev-parse", "--verify", "-q", "MERGE_HEAD")).ExitCode -eq 0)
     {
-        $branch = $into
-        $isDefault = $false
-        $exists = (Invoke-LeprechaunGit $path @("rev-parse", "--verify", "-q", "refs/heads/$branch")).ExitCode -eq 0 -or
-            (Invoke-LeprechaunGit $path @("rev-parse", "--verify", "-q", "refs/remotes/origin/$branch")).ExitCode -eq 0
-        if (-not $exists)
-        {
-            Write-LeprechaunFail "$name has no branch $branch, locally or on origin"
-            exit 1
-        }
+        Write-LeprechaunFail "$name already has a merge in progress on $branch. Commit it or run git merge --abort in $path first"
+        exit 1
     }
-    $current = (Invoke-LeprechaunGit $path @("rev-parse", "--abbrev-ref", "HEAD")).Text
-    $kind = Get-ForkKind $fork
-    $branchLabel = "branch $branch"
-    if ($isDefault) { $branchLabel = "default branch $branch" }
-    Write-LeprechaunInfo "$name is a $kind fork ($origin); upgrading its $branchLabel"
 
-    # The README's private steps: an upstream remote at the base, fetched. Public forks fetch it too, to count.
+    # The base is always considera-core/Leprechaun.Cli, reached through an upstream remote (added when missing).
     $upstream = Invoke-LeprechaunGit $path @("remote", "get-url", "upstream")
     if ($upstream.ExitCode -ne 0)
     {
-        Write-LeprechaunInfo "Adding the upstream remote $LeprechaunBaseUrl"
+        Write-LeprechaunInfo "Adding the upstream remote $LeprechaunBaseUrl to $name"
         if ((Invoke-LeprechaunGit $path @("remote", "add", "upstream", $LeprechaunBaseUrl)).ExitCode -ne 0)
         {
             Write-LeprechaunFail "Could not add the upstream remote"
@@ -370,80 +264,61 @@ function Invoke-UpgradeFromBase
         Write-LeprechaunFail "$name's upstream remote is $($upstream.Text), not the base. Run git remote set-url upstream $LeprechaunBaseUrl in $path"
         exit 1
     }
-    Write-LeprechaunInfo "Fetching upstream and origin"
-    if ((Invoke-LeprechaunGit $path @("fetch", "--quiet", "upstream")).ExitCode -ne 0)
+    if ($offline) { Write-LeprechaunInfo "Comparing $name's $branch with base $LeprechaunBaseBranch as of the last fetch" }
+    else
     {
-        Write-LeprechaunFail "Could not fetch upstream"
-        exit 1
+        Write-LeprechaunInfo "Fetching the base into $name"
+        if ((Invoke-LeprechaunGit $path @("fetch", "--quiet", "upstream")).ExitCode -ne 0)
+        {
+            Write-LeprechaunFail "Could not fetch upstream"
+            exit 1
+        }
     }
-    Invoke-LeprechaunGit $path @("fetch", "--quiet", "origin") | Out-Null
 
-    # Incoming is what neither the local branch nor origin's has yet; either may be missing.
-    $have = @("refs/heads/$branch", "refs/remotes/origin/$branch") |
-        Where-Object { (Invoke-LeprechaunGit $path @("rev-parse", "--verify", "-q", $_)).ExitCode -eq 0 }
-    $counted = Invoke-LeprechaunGit $path (@("rev-list", "--count", "upstream/$LeprechaunBaseBranch", "--not") + $have)
+    $baseRef = "upstream/$LeprechaunBaseBranch"
+    $counted = Invoke-LeprechaunGit $path @("rev-list", "--count", "HEAD..$baseRef")
     if ($counted.ExitCode -ne 0)
     {
-        Write-LeprechaunFail "Could not compare $branch with upstream/$LeprechaunBaseBranch"
+        Write-LeprechaunFail "Could not compare $branch with $baseRef. Run without --offline to fetch it"
         exit 1
     }
     $incoming = [int] $counted.Text
     if ($incoming -eq 0)
     {
-        Write-LeprechaunInfo "$name's $branch already has everything in base $LeprechaunBaseBranch"
+        Write-LeprechaunInfo "$name's $branch is in sync: it already has everything in base $LeprechaunBaseBranch"
         exit 0
     }
 
-    # Merging in place rewrites the batch files cmd is still reading for this command.
-    if ($current -eq $branch -and $path -eq $LeprechaunCliRoot.TrimEnd("\"))
+    # Uncommitted changes of your own would get mixed into the upgrade's.
+    $dirty = @((Invoke-LeprechaunGit $path @("status", "--porcelain")).Lines | Where-Object { $_ }).Count
+    if ($dirty -gt 0)
     {
-        Write-LeprechaunFail "$name has $branch checked out and is running this command. Switch it to another branch, or run this from another instance"
+        Write-LeprechaunFail "$name has $dirty uncommitted change(s) on $branch. Commit or stash them first, so the upgrade's changes stay apart"
         exit 1
     }
 
-    if (-not (Confirm-Instances "Upgrade $name ($kind fork) with $incoming commit(s) from base $LeprechaunBaseBranch into $branch?"))
+    Write-LeprechaunInfo "$name's $branch is $incoming commit(s) behind base $LeprechaunBaseBranch; applying them to $branch uncommitted"
+    $done = "Applied base $LeprechaunBaseBranch to $name's $branch as uncommitted changes. Review them with git status, then git commit to keep them (or git merge --abort to drop them)"
+    $conflicted = "The upgrade conflicted in $name's $branch. Resolve the conflicts (git status lists them), then git commit (or git merge --abort to drop it)"
+
+    # Merging into the instance running this command rewrites the batch files cmd is still reading, so it waits
+    # for this command to exit and runs in a new window.
+    if ($path -eq $LeprechaunCliRoot.TrimEnd("\"))
     {
-        Write-LeprechaunInfo "Left $name as it is"
+        $pathText = $path -replace "'", "''"
+        Start-LeprechaunDetached "Leprechaun: upgrading $name from base" @"
+Write-Host 'LeprechaunCLI:Leprechaun-Instances[I]: Merging $baseRef into $branch in $pathText without committing'
+& git -C '$pathText' merge --no-commit --no-ff $baseRef
+if (`$LASTEXITCODE -eq 0) { Write-Host 'LeprechaunCLI:Leprechaun-Instances[I]: $($done -replace "'", "''")' }
+else { Write-Host 'LeprechaunCLI:Leprechaun-Instances[W]: $($conflicted -replace "'", "''")' -ForegroundColor Yellow }
+"@
+        Write-LeprechaunInfo "$name is running this command, so the upgrade is applied in a new window once it exits"
         exit 0
     }
 
-    # gh repo sync syncs a branch from the parent's branch of the same name, so only the default branch.
-    if ($kind -eq "public" -and $isDefault)
-    {
-        Write-LeprechaunInfo "Syncing $origin $branch on GitHub from its parent"
-        $ErrorActionPreference = "Continue"
-        & gh repo sync $origin --branch $branch | Out-Host
-        $synced = $LASTEXITCODE -eq 0
-        $ErrorActionPreference = "Stop"
-        if ($synced)
-        {
-            Invoke-LeprechaunGit $path @("fetch", "--quiet", "origin") | Out-Null
-            if (-not (Sync-LocalBranch $path $branch $current $name)) { exit 1 }
-            Write-LeprechaunInfo "$name's $branch is up to date with base $LeprechaunBaseBranch"
-            if ($current -ne $branch) { Write-LeprechaunInfo "$name stays on $current; run git merge $branch there when you are ready" }
-            exit 0
-        }
-        Write-LeprechaunWarn "gh repo sync failed (the fork's $branch has likely diverged from base); merging locally instead"
-    }
-
-    if (-not (Sync-LocalBranch $path $branch $current $name)) { exit 1 }
-    if (-not (Merge-FromBase $path $branch $current $name)) { exit 1 }
-    Write-LeprechaunInfo "Merged $incoming commit(s) from base $LeprechaunBaseBranch into $name's $branch"
-
-    if (Confirm-Instances "Push $branch to origin ($origin)?")
-    {
-        if ((Invoke-GitLive $path @("push", "origin", $branch)) -ne 0)
-        {
-            Write-LeprechaunFail "Could not push $branch. Push it yourself from $path"
-            exit 1
-        }
-    }
-    else
-    {
-        Write-LeprechaunInfo "Not pushed. Run git push origin $branch in $path when you are ready"
-    }
-    if ($current -ne $branch) { Write-LeprechaunInfo "$name stays on $current; run git merge $branch there when you are ready" }
-    exit 0
+    if ((Invoke-GitLive $path @("merge", "--no-commit", "--no-ff", $baseRef)) -eq 0) { Write-LeprechaunInfo $done; exit 0 }
+    Write-LeprechaunWarn $conflicted
+    exit 1
 }
 
 # DESCRIBE
@@ -521,7 +396,7 @@ $instances = foreach ($path in $instancePaths)
         $instance["ExternalCommands"] = $external.Commands
     }
     $instance["Path"] = $path
-    # What pick and upgrade-from-base need, whether or not --detailed shows it.
+    # What pick and upgrade need, whether or not --detailed shows it.
     $instanceFacts[$number] = [pscustomobject]@{ Origin = $origin; Integrity = $integrity; Branch = $state.Branch }
     [pscustomobject]$instance
 }
@@ -540,7 +415,7 @@ Write-Host ""
 if ($active) { Write-LeprechaunInfo "Every leprechaun command routes to the Active instance: $active" }
 else { Write-LeprechaunWarn "No instance is built yet. Run leprechaun instances pick to install one" }
 
-if ($upgrade) { Invoke-UpgradeFromBase }
+if ($upgrade) { Invoke-Upgrade }
 if (-not $pick) { exit 0 }
 
 # PICK

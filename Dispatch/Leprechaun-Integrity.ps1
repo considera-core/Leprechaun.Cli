@@ -10,15 +10,18 @@ param
 # leprechaun integrity [--fix] [--update] [--root <Path>]
 # -- Checks each Leprechaun repo (Bff, Gui, Proxy) and every Leprechaun instance on this machine (the base
 # -- Leprechaun.Cli and its forks, found the same way leprechaun instances finds them):
-# --   Location  Ok when it lives in the Leprechaun suite folder, <drive>\Environments\Considera\Dev\Leprechaun (from
-# --             the lpre organization and suite data): Bff, Gui and Proxy at <suite>\<Repo>, the base at
-# --             <suite>\Leprechaun.Cli and a fork at <suite>\<Identifier> (Vanguard.Leprechaun.Cli). Misplaced when
-# --             it was found elsewhere, Missing when it was not found at all (Leprechaun.Cli is Missing when no
-# --             base instance exists)
+# --   Location  Ok when it is where it belongs: Bff, Gui and Proxy at <suite>\<Repo> and the base at
+# --             <suite>\Leprechaun.Cli, where <suite> is always <drive>\Environments\Considera\Dev\Leprechaun
+# --             (whichever instance runs this); a fork anywhere, as long as it is where the RootRepoPath of its own
+# --             Config\Lazy.config says. Misplaced when it was found elsewhere, Missing when it was not found at all
+# --             (Leprechaun.Cli is Missing when no base instance exists)
+# -- Also warns when the lpre organization and suite data (what FnAppLaunch and leprechaun gui launch from) put
+# -- the suite anywhere but <suite>.
 # --   Tree      Clean, or Dirty with its count of uncommitted changes
 # --   Sync      after a fetch: Up to date, Behind N (incoming changes), Ahead N, Diverged, No upstream
 # -- Flags:
-# --   --fix         moves misplaced repos and instances to their expected path and clones missing ones there. The
+# --   --fix         moves misplaced repos and instances to their expected path (a fork to its RootRepoPath; to keep
+# --                 a fork where it is, change its RootRepoPath instead) and clones missing ones there. The
 # --                 running and active instances are moved last, after confirmation, by a new window once this one
 # --                 has finished, which then rebuilds the bin forwarders when the active one moved.
 # --   --update      fast forward pulls every repo and instance that is behind. A dirty one asks first, then pulls
@@ -113,6 +116,7 @@ foreach ($path in (Get-LeprechaunInstancePaths $extraRoots))
     $id = "instance:" + $path.ToLowerInvariant()
     $instanceRows += [pscustomobject]@{
         Id = $id; Name = $info.Identifier; ExpectedPath = $info.ExpectedPath; Url = $null; Port = $null; IsInstance = $true
+        IsFork = $info.Type -eq "FORK"
     }
     $paths[$id] = $path
 }
@@ -134,11 +138,24 @@ Show-States ($rows | ForEach-Object { $states[$_.Id] })
 foreach ($row in $rows)
 {
     $state = $states[$row.Id]
-    if ($state.Location -ne "Ok") { Write-LeprechaunWarn "$($row.Name) belongs at $($row.ExpectedPath)" }
+    if ($state.Location -ne "Ok")
+    {
+        if ($row.IsFork) { Write-LeprechaunWarn "$($row.Name) is at $($state.Path), but its Config\Lazy.config RootRepoPath is $($row.ExpectedPath). Move it there (--fix) or change RootRepoPath to where it is" }
+        else { Write-LeprechaunWarn "$($row.Name) belongs at $($row.ExpectedPath)" }
+    }
     if (-not $row.IsInstance -and $state.Remote -and $state.Remote -notmatch ([regex]::Escape($row.Name) + '(\.git)?$'))
     {
         Write-LeprechaunWarn "$($row.Name) has origin $($state.Remote), which does not look like $($row.Name)"
     }
+}
+
+# FnAppLaunch finds Bff, Gui and Proxy through the lpre data, so it must point at the suite folder too.
+$suitePath = Get-LeprechaunSuitePath
+$suiteDataPath = Get-LeprechaunSuiteDataPath
+$dataMisplaced = $suiteDataPath -and $suiteDataPath.TrimEnd("\") -ne $suitePath.TrimEnd("\")
+if ($dataMisplaced)
+{
+    Write-LeprechaunWarn "This instance's Data puts the Leprechaun suite at $suiteDataPath, not $suitePath, so leprechaun gui and FnAppLaunch look for Bff, Gui and Proxy in the wrong place. Set the lpre OrganizationRootPath in $(Join-Path $LeprechaunDataRoot 'Organizations.csv') to $LeprechaunOrgRoot (and the lpre SuiteRootPath to $LeprechaunSuiteRoot)"
 }
 
 # FIX
@@ -315,7 +332,7 @@ else
 }
 
 $problems = @($states.Values | Where-Object { $_.Location -ne "Ok" -or $_.Behind -gt 0 })
-if ($problems.Count -gt 0)
+if ($problems.Count -gt 0 -or $dataMisplaced)
 {
     if (-not $fix -and @($problems | Where-Object { $_.Location -ne "Ok" }).Count -gt 0) { Write-LeprechaunInfo "Run leprechaun integrity --fix to move or clone repos and instances into place" }
     if (-not $update -and @($problems | Where-Object { $_.Behind -gt 0 }).Count -gt 0) { Write-LeprechaunInfo "Run leprechaun integrity --update to pull incoming changes" }

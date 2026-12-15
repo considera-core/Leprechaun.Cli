@@ -165,11 +165,13 @@ leprechaun tools powershell --dry-run
 
 ## 11. Integrity
 
-The `integrity` command checks the Leprechaun repos (Bff, Gui, Proxy) and every Leprechaun instance on this machine, found the same way as [`instances`](#12-instances). For each one it checks that it is in the Leprechaun suite folder `<drive>:\Environments\Considera\Dev\Leprechaun`, whether it is clean or dirty, and whether it is behind its upstream (after a fetch). The expected places are:
+The `integrity` command checks the Leprechaun repos (Bff, Gui, Proxy) and every Leprechaun instance on this machine, found the same way as [`instances`](#12-instances). For each one it checks that it is where it belongs, whether it is clean or dirty, and whether it is behind its upstream (after a fetch). The base and the apps are grouped in the Leprechaun suite folder `<drive>:\Environments\Considera\Dev\Leprechaun`, whichever instance you run from. Forks can live anywhere you like:
 
-- Bff, Gui and Proxy: `Leprechaun\<Repo>`
+- Bff, Gui and Proxy: `Leprechaun\<Repo>`, e.g. `C:\Environments\Considera\Dev\Leprechaun\Leprechaun.Bff`. A fork uses these same copies, never its own.
 - The base instance: `Leprechaun\Leprechaun.Cli`. It shows as Missing when there is no base instance anywhere.
-- A fork: `Leprechaun\<Identifier>`, e.g. `Leprechaun\Vanguard.Leprechaun.Cli`
+- A fork: wherever the `RootRepoPath` of its own `Config\Lazy.config` says, e.g. `C:\Environments\Tyler\Dev\Vanguard\eagle-vanguard-leprechaun-cli`. A fork without one counts as in place wherever it is. To move a fork, either move it and update `RootRepoPath`, or update `RootRepoPath` and let `--fix` move it.
+
+It also warns when the `lpre` row in `Data\Organizations.csv` doesn't point at `/Environments/Considera/Dev`, because `leprechaun gui` and `FnAppLaunch` find Bff, Gui and Proxy through that row. Keep it unchanged in a fork.
 
 ```powershell
 leprechaun integrity
@@ -192,7 +194,7 @@ The `instances` command looks for every Leprechaun instance on this machine: Lep
 Only `instances` and `integrity` search for instances. Every other command runs from the active instance.
 
 ```powershell
-leprechaun instances [<Op>] [--detailed] [--into <Branch>] [--root <Path>] [--offline]
+leprechaun instances [<Op>] [--detailed] [--root <Path>] [--offline]
 
 leprechaun instances                 # view (the default op): every instance
 leprechaun instances --detailed      # also counts internal and external modules and commands
@@ -205,14 +207,15 @@ leprechaun instances view --offline  # do not fetch before checking for incoming
 
 ### Upgrading a fork from base
 
-The `upgrade-from-base [<N|P|I>]` op brings a fork up to date with base master, following the forking steps in section 1:
-
-- **Public fork** (a GitHub fork of the base): `gh repo sync` updates the fork's default branch on GitHub, then the local branch is fast forwarded. If the fork has diverged, the private steps below are used instead.
-- **Private fork** (an import): an `upstream` remote pointing at the base is added if missing, then fetched, and `upstream/master` is merged into the fork's default branch. You are asked before anything is pushed to origin.
+The `upgrade [<N|P|I>]` op brings a fork up to date with the base. There is only one base, considera-core/Leprechaun.Cli `master`, so you never pick it.
 
 ```powershell
-leprechaun instances upgrade-from-base 2                       # merge base master into fork 2's default branch
-leprechaun instances upgrade-from-base Vanguard --into v2-sync  # by identifier, into another branch
+leprechaun instances upgrade             # the active instance, if it is a fork that is out of sync
+leprechaun instances upgrade 2           # or a fork by number, path or identifier (Vanguard.Leprechaun.Cli, or just Vanguard)
 ```
 
-If the target branch isn't checked out, the merge runs in a temporary worktree, so your current checkout and its uncommitted changes are untouched. A merge that conflicts is aborted and leaves the branch unchanged; merge it yourself to resolve the conflicts. Without a number or path, it uses the only fork, or asks which one when there are several.
+With no argument it checks the active instance. If that instance is a fork and its checked out branch is missing commits from the base, it gets upgraded. If it is the base, or it is already in sync, the command says so and changes nothing.
+
+The upgrade adds an `upstream` remote pointing at the base if there isn't one, fetches it, and merges `upstream/master` into the fork's **checked out branch without committing**. The base's changes are left as uncommitted changes for you to review: `git commit` keeps them (and records the merge), and `git merge --abort` drops them. Conflicts are left in place for you to resolve before committing. Nothing is pushed.
+
+The fork must have no uncommitted changes first, so your own work doesn't get mixed into the upgrade. When the fork being upgraded is the instance running the command (the usual case), the merge runs in a new window after the command exits, because it rewrites the batch files the command is running through.

@@ -1,5 +1,5 @@
 # _Leprechaun-Common
-# -- Dot sourced by the PowerShell Dispatch commands (list, version, integrity). The leading underscore keeps
+# -- Dot sourced by the PowerShell Dispatch commands (list, version, integrity, instances, gui). The leading underscore keeps
 # -- FnExternalBootstrapShortcuts from generating a forwarder for it, so it never lands on PATH as a command.
 # -- Windows PowerShell 5.1 compatible on purpose: no ternaries, no ?? and ASCII only (5.1 reads BOM-less
 # -- scripts as ANSI).
@@ -11,6 +11,8 @@
 # --   Get-LeprechaunOrganizations/Suites/Projects/ModuleDefinitions
 # --   Resolve-LeprechaunPath              drive relative data paths (/Environments/...) to absolute ones
 # --   ConvertTo-LeprechaunLongPath        a full path with 8.3 short segments (ZACHAR~1.CHA) expanded
+# --   Get-LeprechaunSuitePath             the Leprechaun suite folder (<drive>\Environments\Considera\Dev\Leprechaun)
+# --   Get-LeprechaunSuiteDataPath         where the lpre organization and suite data put that folder
 # --   Get-LeprechaunRepos                 the Leprechaun repos (Cli, Bff, Gui, Proxy) and where they belong
 # --   Find-LeprechaunRepoPaths            where each repo actually is on disk
 # --   Invoke-LeprechaunGit                git that never throws, with its exit code and output
@@ -19,6 +21,7 @@
 # --   Get-LeprechaunRepoState             location, clean or dirty, and behind or ahead of a repo
 # --   Test-LeprechaunInstance             whether a folder is a Leprechaun instance
 # --   Get-LeprechaunInstancePaths         every instance on this machine (searches the fixed drives)
+# --   Get-LeprechaunConfiguredRoot        the RootRepoPath of an instance's own Config\Lazy.config
 # --   Get-LeprechaunInstanceInfo          an instance's type (BASE or FORK), identifier, origin and expected path
 # --   Get-LeprechaunActiveInstance        the instance the bin forwarders route to
 # --   Start-LeprechaunDetached            runs a script in a new window once the current command has exited
@@ -32,6 +35,11 @@ $LeprechaunBinRoot = "C:\.leprechaun\Leprechaun.Cli\bin"
 $LeprechaunBaseRepo = "considera-core/Leprechaun.Cli"
 $LeprechaunBaseUrl = "https://github.com/$LeprechaunBaseRepo.git"
 $LeprechaunBaseBranch = "master"
+# The Leprechaun suite folder (drive relative, see Resolve-LeprechaunPath). The base Leprechaun.Cli and the Bff,
+# Gui and Proxy always live here, whichever instance is running; only forks may live elsewhere (wherever their
+# Config\Lazy.config RootRepoPath says).
+$LeprechaunOrgRoot = "/Environments/Considera/Dev"
+$LeprechaunSuiteRoot = "Leprechaun"
 
 # Whether a remote url (https or ssh) is the base repo.
 function Test-LeprechaunBaseRemote([string] $Url)
@@ -145,13 +153,30 @@ function ConvertTo-LeprechaunLongPath([string] $Path)
 
 # REPOS
 
-# The Leprechaun repos, read from the lpre organization and suite data (see Leprechaun-Gui, which bootstraps it)
-# with the same values as a fallback, so this works before the data exists. Each has:
+# The Leprechaun suite folder, <drive>\Environments\Considera\Dev\Leprechaun.
+function Get-LeprechaunSuitePath
+{
+    Resolve-LeprechaunPath $LeprechaunOrgRoot $LeprechaunSuiteRoot
+}
+
+# Where the lpre organization and suite data (what FnAppLaunch launches from) put the Leprechaun suite, or $null
+# when the data has no lpre suite yet. It should be Get-LeprechaunSuitePath.
+function Get-LeprechaunSuiteDataPath
+{
+    $org = Get-LeprechaunOrganizations | Where-Object { $_.Id -eq "lpre" } | Select-Object -First 1
+    if (-not $org) { return $null }
+    $suite = Get-LeprechaunSuites $org | Where-Object { $_.Id -eq "lpre" } | Select-Object -First 1
+    if (-not $suite) { return $null }
+    $suite.Path
+}
+
+# The Leprechaun repos, with the projects read from the lpre organization and suite data (see Leprechaun-Gui,
+# which bootstraps it) and the same values as a fallback, so this works before the data exists. They are always
+# expected in the suite folder (Get-LeprechaunSuitePath), even when the data says otherwise. Each has:
 #   Id, Name (repo and directory name), HomeBranch, ExpectedPath, Port (apps only), Url (clone url)
 function Get-LeprechaunRepos
 {
-    $orgRoot = "/Environments/Considera/Dev"
-    $suiteRoot = "Leprechaun"
+    $suitePath = Get-LeprechaunSuitePath
     $projects = @(
         [pscustomobject]@{ Id = "bff"; Identifier = "Leprechaun.Bff"; RootPath = "Leprechaun.Bff"; HomeBranch = "main" },
         [pscustomobject]@{ Id = "gui"; Identifier = "Leprechaun.Gui"; RootPath = "Leprechaun.Gui"; HomeBranch = "master" },
@@ -163,8 +188,6 @@ function Get-LeprechaunRepos
     if ($org) { $suite = Get-LeprechaunSuites $org | Where-Object { $_.Id -eq "lpre" } | Select-Object -First 1 }
     if ($suite)
     {
-        $orgRoot = $org.RootPath
-        $suiteRoot = $suite.RootPath
         $fromData = @(Get-LeprechaunProjects $org $suite)
         if ($fromData.Count -gt 0) { $projects = $fromData }
     }
@@ -181,7 +204,7 @@ function Get-LeprechaunRepos
         Id           = "cli"
         Name         = "Leprechaun.Cli"
         HomeBranch   = "master"
-        ExpectedPath = Resolve-LeprechaunPath $orgRoot $suiteRoot "Leprechaun.Cli"
+        ExpectedPath = Join-Path $suitePath "Leprechaun.Cli"
         Port         = $null
         Url          = "$baseUrl/Leprechaun.Cli.git"
     })
@@ -193,7 +216,7 @@ function Get-LeprechaunRepos
             Id           = $project.Id
             Name         = $project.Identifier
             HomeBranch   = $project.HomeBranch
-            ExpectedPath = Resolve-LeprechaunPath $orgRoot $suiteRoot $project.RootPath
+            ExpectedPath = Resolve-LeprechaunPath $suitePath $project.RootPath
             Port         = $port
             Url          = "$baseUrl/$($project.Identifier).git"
         }
@@ -418,9 +441,23 @@ function Get-LeprechaunInstanceIdentifier([string] $Type, [string] $RepoName)
     "$nickname.Leprechaun.Cli"
 }
 
-# What an instance is and where it belongs. Every instance lives in the Leprechaun suite folder next to Bff, Gui
-# and Proxy: the base at <suite>\Leprechaun.Cli, a fork at <suite>\<Identifier> (Vanguard.Leprechaun.Cli).
-#   Path, Type (BASE or FORK), Identifier, Remote, Origin (owner/name, or the remote, or -), ExpectedPath
+# The RootRepoPath an instance's own Config\Lazy.config names (as a long path), or $null when it has none.
+function Get-LeprechaunConfiguredRoot([string] $Path)
+{
+    $config = Join-Path $Path "Config\Lazy.config"
+    if (-not (Test-Path -LiteralPath $config)) { return $null }
+    $line = Get-Content -LiteralPath $config | Where-Object { $_ -match '^\s*RootRepoPath\s*=' } | Select-Object -First 1
+    if (-not $line) { return $null }
+    $value = ($line -replace '^\s*RootRepoPath\s*=', '').Trim().Trim('"')
+    if (-not $value) { return $null }
+    ConvertTo-LeprechaunLongPath $value
+}
+
+# What an instance is and where it belongs. The base lives in the Leprechaun suite folder next to Bff, Gui and
+# Proxy, at <suite>\Leprechaun.Cli. A fork can live anywhere, as long as it is where the RootRepoPath of its own
+# Config\Lazy.config says; without one, wherever it is counts as its place.
+#   Path, Type (BASE or FORK), Identifier, Remote, Origin (owner/name, or the remote, or -), ExpectedPath,
+#   ExpectedFrom (suite or Config\Lazy.config, for messages)
 function Get-LeprechaunInstanceInfo([string] $Path)
 {
     $remote = ""
@@ -436,9 +473,14 @@ function Get-LeprechaunInstanceInfo([string] $Path)
     if ($origin -match '/(?<name>[^/]+)$') { $repoName = $Matches.name }
     $identifier = Get-LeprechaunInstanceIdentifier $type $repoName
 
-    $cliExpected = (Get-LeprechaunRepos | Where-Object { $_.Id -eq "cli" }).ExpectedPath
-    $expected = $cliExpected
-    if ($type -eq "FORK") { $expected = Join-Path (Split-Path -Parent $cliExpected) $identifier }
+    $expected = Join-Path (Get-LeprechaunSuitePath) "Leprechaun.Cli"
+    $expectedFrom = "suite"
+    if ($type -eq "FORK")
+    {
+        $expected = Get-LeprechaunConfiguredRoot $Path
+        $expectedFrom = "Config\Lazy.config"
+        if (-not $expected) { $expected = $Path; $expectedFrom = "its own folder (no Config\Lazy.config RootRepoPath)" }
+    }
 
     [pscustomobject]@{
         Path         = $Path
@@ -447,6 +489,7 @@ function Get-LeprechaunInstanceInfo([string] $Path)
         Remote       = $remote
         Origin       = $origin
         ExpectedPath = $expected
+        ExpectedFrom = $expectedFrom
     }
 }
 
