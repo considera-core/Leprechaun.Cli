@@ -9,8 +9,8 @@ param
 # Leprechaun-Instances
 # leprechaun instances [<Op>] [--detailed] [--into <Branch>] [--root <Path>] [--offline]
 # -- Seeks every Leprechaun instance on this machine (Leprechaun.Cli clones and forks, whatever their folder is
-# -- called) and lists them. This is the only command that searches for instances; every other command runs
-# -- from the active instance, the one the bin forwarders route to.
+# -- called) and lists them. Only this command and leprechaun integrity search for instances; every other command
+# -- runs from the active instance, the one the bin forwarders route to.
 # -- An instance is a folder holding Dispatch\Leprechaun.bat and Modules\External\Bootstrap\
 # -- FnExternalBootstrapShortcuts.bat. Every fixed drive is searched up to 5 levels deep, skipping system folders,
 # -- AppData, node_modules and the like, and never descending into a git repo or an instance.
@@ -20,7 +20,8 @@ param
 # --   Type        BASE for a clone of considera-core/Leprechaun.Cli (or its old name LazyPolyRepoExpress), else FORK
 # --   Active      YES for the instance the bin forwarders route to, else NO
 # --   Version     newest release tag reachable from its checkout (see release/release.cjs)
-# --   Integrity   Ok, or what is off: Misplaced (not at <drive>\Environments\Considera\Dev\Leprechaun\Leprechaun.Cli),
+# --   Integrity   Ok, or what is off: Misplaced (the base belongs at <drive>\Environments\Considera\Dev\Leprechaun\
+# --               Leprechaun.Cli, a fork at ...\Leprechaun\<Identifier>; leprechaun integrity --fix moves them),
 # --               Dirty (N), Behind N, Ahead N, Diverged, No upstream, Not a git repo
 # --   Orgs, Suites, Projects   rows in its Data
 # --   --detailed also counts its internal and external modules (folders under Modules\Internal and
@@ -150,67 +151,22 @@ if ($activeOnly -and $extraRoots)
 
 # SEEK
 
-function Test-Instance([string] $Path)
-{
-    [IO.File]::Exists((Join-Path $Path "Dispatch\Leprechaun.bat")) -and
-        [IO.File]::Exists((Join-Path $Path "Modules\External\Bootstrap\FnExternalBootstrapShortcuts.bat"))
-}
-
-function Find-Instances([string[]] $Roots, [int] $MaxDepth)
-{
-    $skip = @("Windows", "Program Files", "Program Files (x86)", "ProgramData", "System Volume Information", "Recovery",
-        "PerfLogs", "MSOCache", "AppData", "node_modules", "bin", "obj", "dist", "packages", "vendor")
-    $found = @()
-    $queue = New-Object System.Collections.Queue
-    foreach ($root in $Roots) { $queue.Enqueue(@($root, 0)) }
-    while ($queue.Count -gt 0)
-    {
-        $entry = $queue.Dequeue()
-        try { $children = @((New-Object IO.DirectoryInfo $entry[0]).GetDirectories()) } catch { continue }
-        foreach ($child in $children)
-        {
-            # Junctions (like the legacy "Application Data" ones) would loop or double count.
-            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            if ($child.Name.StartsWith(".") -or $child.Name.StartsWith('$') -or $skip -contains $child.Name) { continue }
-            if (Test-Instance $child.FullName) { $found += $child.FullName; continue }
-            if (Test-LeprechaunGitRepo $child.FullName) { continue }
-            if ($entry[1] + 1 -lt $MaxDepth) { $queue.Enqueue(@($child.FullName, $entry[1] + 1)) }
-        }
-    }
-    $found
-}
-
 $active = Get-LeprechaunActiveInstance
 if ($active) { $active = ConvertTo-LeprechaunLongPath $active }
 if ($activeOnly)
 {
     # Nothing to seek: the active instance is named by the bin forwarders.
-    if (-not $active -or -not (Test-Instance $active))
+    if (-not $active -or -not (Test-LeprechaunInstance $active))
     {
         Write-LeprechaunWarn "No instance is built yet. Run leprechaun instances pick to install one"
         exit 1
     }
-    $candidates = @($active)
+    $instancePaths = @($active)
 }
 else
 {
-    $drives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq "Fixed" -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName })
-    Write-LeprechaunInfo "Seeking Leprechaun instances on $($drives -join ', ')$(if ($extraRoots) { ' and ' + ($extraRoots -join ', ') })"
-    # Known instances are always included, even outside the searched depth.
-    $candidates = @($LeprechaunCliRoot) + @(Find-Instances ($drives + $extraRoots) 5)
-    if ($active) { $candidates += $active }
+    $instancePaths = Get-LeprechaunInstancePaths $extraRoots
 }
-$seen = @{}
-$instancePaths = @()
-foreach ($candidate in $candidates)
-{
-    if (-not $candidate -or -not (Test-Instance $candidate)) { continue }
-    $full = ConvertTo-LeprechaunLongPath $candidate
-    if ($seen.ContainsKey($full.ToLowerInvariant())) { continue }
-    $seen[$full.ToLowerInvariant()] = $true
-    $instancePaths += $full
-}
-$instancePaths = @($instancePaths | Sort-Object)
 
 # SELECT
 
@@ -509,17 +465,6 @@ function Measure-Modules([string] $Path)
     [pscustomobject]@{ Modules = $modules.Count; Commands = $commands.Count }
 }
 
-# Base.Leprechaun.Cli for the base, <Nickname>.Leprechaun.Cli for a fork: the repo name (or folder name without an
-# origin) minus Leprechaun.Cli, LazyPolyRepoExpress and lpre, e.g. Vanguard-LazyPolyRepoExpress -> Vanguard.
-function Get-InstanceIdentifier([string] $Type, [string] $RepoName)
-{
-    if ($Type -eq "BASE") { return "Base.Leprechaun.Cli" }
-    $nickname = ($RepoName -replace '(?i)leprechaun\.cli|lazypolyrepoexpress|lpre', '').Trim("-", ".", "_", " ")
-    if (-not $nickname) { $nickname = "Fork" }
-    "$nickname.Leprechaun.Cli"
-}
-
-$expectedCli = (Get-LeprechaunRepos | Where-Object { $_.Id -eq "cli" }).ExpectedPath
 if (-not $offline) { Write-LeprechaunInfo "Fetching $($instancePaths.Count) instance(s) to check for incoming changes" }
 
 $number = 0
@@ -527,7 +472,8 @@ $instanceFacts = @{}
 $instances = foreach ($path in $instancePaths)
 {
     $number++
-    $state = Get-LeprechaunRepoState "" $expectedCli $path (-not $offline)
+    $info = Get-LeprechaunInstanceInfo $path
+    $state = Get-LeprechaunRepoState "" $info.ExpectedPath $path (-not $offline)
 
     $version = "-"
     if (Test-LeprechaunGitRepo $path)
@@ -543,15 +489,8 @@ $instances = foreach ($path in $instancePaths)
     $integrity = "Ok"
     if ($issues.Count -gt 0) { $integrity = $issues -join ", " }
 
-    $origin = "-"
-    if ($state.Remote -match '[/:](?<repo>[^/:]+/[^/]+?)(\.git)?/?$') { $origin = $Matches.repo }
-    elseif ($state.Remote) { $origin = $state.Remote }
-
-    # BASE is a clone of considera-core/Leprechaun.Cli itself; anything else is a FORK of it.
-    $type = "FORK"
-    if (Test-LeprechaunBaseRemote $state.Remote) { $type = "BASE" }
-    $repoName = Split-Path -Leaf $path
-    if ($origin -match '/(?<name>[^/]+)$') { $repoName = $Matches.name }
+    $origin = $info.Origin
+    $type = $info.Type
 
     $data = Join-Path $path "Data"
     $orgFolders = Join-Path $data "Organizations"
@@ -561,7 +500,7 @@ $instances = foreach ($path in $instancePaths)
     $isActive = $active -and $active.TrimEnd("\") -eq $path
     $instance = [ordered]@{
         Id        = $number
-        Identifier = Get-InstanceIdentifier $type $repoName
+        Identifier = $info.Identifier
         Type       = $type
         Active     = $(if ($isActive) { "YES" } else { "NO" })
         Version   = $version

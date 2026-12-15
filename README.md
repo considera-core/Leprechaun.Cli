@@ -165,26 +165,31 @@ leprechaun tools powershell --dry-run
 
 ## 11. Integrity
 
-The `integrity` command checks that each Leprechaun repo is at `<drive>:\Environments\Considera\Dev\Leprechaun\<Repo>`, whether it is clean or dirty, and whether it is behind its upstream (after a fetch).
+The `integrity` command checks the Leprechaun repos (Bff, Gui, Proxy) and every Leprechaun instance on this machine, found the same way as [`instances`](#12-instances). For each one it checks that it is in the Leprechaun suite folder `<drive>:\Environments\Considera\Dev\Leprechaun`, whether it is clean or dirty, and whether it is behind its upstream (after a fetch). The expected places are:
+
+- Bff, Gui and Proxy: `Leprechaun\<Repo>`
+- The base instance: `Leprechaun\Leprechaun.Cli`. It shows as Missing when there is no base instance anywhere.
+- A fork: `Leprechaun\<Identifier>`, e.g. `Leprechaun\Vanguard.Leprechaun.Cli`
 
 ```powershell
 leprechaun integrity
-leprechaun integrity --fix      # move misplaced repos into place, clone missing ones
-leprechaun integrity --update   # pull incoming changes (asks first when a repo is dirty)
+leprechaun integrity --fix             # move misplaced repos and instances into place, clone missing ones
+leprechaun integrity --update          # pull incoming changes (asks first when one is dirty)
+leprechaun integrity --root D:\Src     # also search this folder for instances
 ```
 
-The CLI cannot move itself while it is running, so `--fix` asks first and then moves it in a new window after the command exits. If the CLI is the active instance, that window also rebuilds the bin forwarders.
+The running instance can't move itself, and moving the active instance would break the bin forwarders while they are in use. So `--fix` asks before moving either one, then moves it in a new window after the command exits. When the active instance moves, that window also rebuilds the bin forwarders.
 
 ## 12. Instances
 
 The `instances` command looks for every Leprechaun instance on this machine: Leprechaun.Cli clones and forks, whatever their folder is called. It prints each one as its own block with these fields:
 
-- `Identifier` is `Base.Leprechaun.Cli`, or `<Nickname>.Leprechaun.Cli` for a fork. The nickname is the repo name without `Leprechaun.Cli`, `LazyPolyRepoExpress` or `lpre`, so `Vanguard-LazyPolyRepoExpress` becomes `Vanguard.Leprechaun.Cli`.
+- `Identifier` is `Base.Leprechaun.Cli`, or `<Nickname>.Leprechaun.Cli` for a fork. The nickname is the repo name without `Leprechaun.Cli` (or `leprechaun-cli`), `LazyPolyRepoExpress` or `lpre`, so `Vanguard-LazyPolyRepoExpress` becomes `Vanguard.Leprechaun.Cli`.
 - `Type` is `BASE` for a clone of considera-core/Leprechaun.Cli and `FORK` for anything else.
 - `Active` is `YES` for the instance the bin forwarders in `C:\.leprechaun\Leprechaun.Cli\bin` route to, and `NO` otherwise.
 - Then its origin, branch, version and integrity status, and its number of organizations, suites and projects.
 
-It is the only command that searches for instances. Every other command runs from the active instance.
+Only `instances` and `integrity` search for instances. Every other command runs from the active instance.
 
 ```powershell
 leprechaun instances [<Op>] [--detailed] [--into <Branch>] [--root <Path>] [--offline]

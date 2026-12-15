@@ -17,6 +17,9 @@
 # --   ConvertTo-LeprechaunVersion         parses a release tag (1.2.3 or 1.2.3-N.BRANCH, v prefix allowed)
 # --   Test-LeprechaunListening            whether something listens on a local port
 # --   Get-LeprechaunRepoState             location, clean or dirty, and behind or ahead of a repo
+# --   Test-LeprechaunInstance             whether a folder is a Leprechaun instance
+# --   Get-LeprechaunInstancePaths         every instance on this machine (searches the fixed drives)
+# --   Get-LeprechaunInstanceInfo          an instance's type (BASE or FORK), identifier, origin and expected path
 # --   Get-LeprechaunActiveInstance        the instance the bin forwarders route to
 # --   Start-LeprechaunDetached            runs a script in a new window once the current command has exited
 
@@ -342,6 +345,109 @@ function Get-LeprechaunRepoState([string] $Name, [string] $ExpectedPath, [string
     elseif ($state.Ahead -gt 0) { $state.Sync = "Ahead $ahead" }
     else { $state.Sync = "Up to date" }
     $state
+}
+
+# INSTANCES
+
+# An instance is a folder holding Dispatch\Leprechaun.bat and Modules\External\Bootstrap\FnExternalBootstrapShortcuts.bat.
+function Test-LeprechaunInstance([string] $Path)
+{
+    $Path -and [IO.File]::Exists((Join-Path $Path "Dispatch\Leprechaun.bat")) -and
+        [IO.File]::Exists((Join-Path $Path "Modules\External\Bootstrap\FnExternalBootstrapShortcuts.bat"))
+}
+
+# Breadth first search of $Roots up to $MaxDepth levels, skipping system folders, AppData, node_modules and the
+# like, and never descending into a git repo or an instance.
+function Find-LeprechaunInstances([string[]] $Roots, [int] $MaxDepth)
+{
+    $skip = @("Windows", "Program Files", "Program Files (x86)", "ProgramData", "System Volume Information", "Recovery",
+        "PerfLogs", "MSOCache", "AppData", "node_modules", "bin", "obj", "dist", "packages", "vendor")
+    $found = @()
+    $queue = New-Object System.Collections.Queue
+    foreach ($root in $Roots) { $queue.Enqueue(@($root, 0)) }
+    while ($queue.Count -gt 0)
+    {
+        $entry = $queue.Dequeue()
+        try { $children = @((New-Object IO.DirectoryInfo $entry[0]).GetDirectories()) } catch { continue }
+        foreach ($child in $children)
+        {
+            # Junctions (like the legacy "Application Data" ones) would loop or double count.
+            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ($child.Name.StartsWith(".") -or $child.Name.StartsWith('$') -or $skip -contains $child.Name) { continue }
+            if (Test-LeprechaunInstance $child.FullName) { $found += $child.FullName; continue }
+            if (Test-LeprechaunGitRepo $child.FullName) { continue }
+            if ($entry[1] + 1 -lt $MaxDepth) { $queue.Enqueue(@($child.FullName, $entry[1] + 1)) }
+        }
+    }
+    $found
+}
+
+# Every instance on this machine, as sorted long paths: every fixed drive searched 5 levels deep, plus $ExtraRoots,
+# plus the running and active instances (always included, even outside the searched depth).
+function Get-LeprechaunInstancePaths([string[]] $ExtraRoots)
+{
+    $drives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq "Fixed" -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName })
+    $also = ""
+    if ($ExtraRoots) { $also = " and " + ($ExtraRoots -join ", ") }
+    Write-LeprechaunInfo "Seeking Leprechaun instances on $($drives -join ', ')$also"
+    $candidates = @($LeprechaunCliRoot) + @(Find-LeprechaunInstances (@($drives) + @($ExtraRoots | Where-Object { $_ })) 5)
+    $active = Get-LeprechaunActiveInstance
+    if ($active) { $candidates += $active }
+
+    $seen = @{}
+    $paths = @()
+    foreach ($candidate in $candidates)
+    {
+        if (-not (Test-LeprechaunInstance $candidate)) { continue }
+        $full = ConvertTo-LeprechaunLongPath $candidate
+        if ($seen.ContainsKey($full.ToLowerInvariant())) { continue }
+        $seen[$full.ToLowerInvariant()] = $true
+        $paths += $full
+    }
+    @($paths | Sort-Object)
+}
+
+# Base.Leprechaun.Cli for the base, <Nickname>.Leprechaun.Cli for a fork: the repo name (or folder name without an
+# origin) minus Leprechaun.Cli (or Leprechaun-Cli), LazyPolyRepoExpress and lpre, e.g.
+# Vanguard-LazyPolyRepoExpress -> Vanguard, eagle-vanguard-leprechaun-cli -> eagle-vanguard.
+function Get-LeprechaunInstanceIdentifier([string] $Type, [string] $RepoName)
+{
+    if ($Type -eq "BASE") { return "Base.Leprechaun.Cli" }
+    $nickname = ($RepoName -replace '(?i)leprechaun[.\-_ ]?cli|lazypolyrepoexpress|lpre', '').Trim("-", ".", "_", " ")
+    if (-not $nickname) { $nickname = "Fork" }
+    "$nickname.Leprechaun.Cli"
+}
+
+# What an instance is and where it belongs. Every instance lives in the Leprechaun suite folder next to Bff, Gui
+# and Proxy: the base at <suite>\Leprechaun.Cli, a fork at <suite>\<Identifier> (Vanguard.Leprechaun.Cli).
+#   Path, Type (BASE or FORK), Identifier, Remote, Origin (owner/name, or the remote, or -), ExpectedPath
+function Get-LeprechaunInstanceInfo([string] $Path)
+{
+    $remote = ""
+    if (Test-LeprechaunGitRepo $Path) { $remote = (Invoke-LeprechaunGit $Path @("remote", "get-url", "origin")).Text }
+    $origin = "-"
+    if ($remote -match '[/:](?<repo>[^/:]+/[^/]+?)(\.git)?/?$') { $origin = $Matches.repo }
+    elseif ($remote) { $origin = $remote }
+
+    # BASE is a clone of considera-core/Leprechaun.Cli itself; anything else is a FORK of it.
+    $type = "FORK"
+    if (Test-LeprechaunBaseRemote $remote) { $type = "BASE" }
+    $repoName = Split-Path -Leaf $Path
+    if ($origin -match '/(?<name>[^/]+)$') { $repoName = $Matches.name }
+    $identifier = Get-LeprechaunInstanceIdentifier $type $repoName
+
+    $cliExpected = (Get-LeprechaunRepos | Where-Object { $_.Id -eq "cli" }).ExpectedPath
+    $expected = $cliExpected
+    if ($type -eq "FORK") { $expected = Join-Path (Split-Path -Parent $cliExpected) $identifier }
+
+    [pscustomobject]@{
+        Path         = $Path
+        Type         = $type
+        Identifier   = $identifier
+        Remote       = $remote
+        Origin       = $origin
+        ExpectedPath = $expected
+    }
 }
 
 # The instance the bin forwarders route to (the folder holding its Dispatch), from the target named on line 1 of
