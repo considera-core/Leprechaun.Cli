@@ -10,6 +10,7 @@
 # --   Read-LeprechaunCsv                  Import-Csv that skips # comment rows, like the batch readers (eol=#)
 # --   Get-LeprechaunOrganizations/Suites/Projects/ModuleDefinitions
 # --   Resolve-LeprechaunPath              drive relative data paths (/Environments/...) to absolute ones
+# --   ConvertTo-LeprechaunLongPath        a full path with 8.3 short segments (ZACHAR~1.CHA) expanded
 # --   Get-LeprechaunRepos                 the Leprechaun repos (Cli, Bff, Gui, Proxy) and where they belong
 # --   Find-LeprechaunRepoPaths            where each repo actually is on disk
 # --   Invoke-LeprechaunGit                git that never throws, with its exit code and output
@@ -23,6 +24,17 @@ $LeprechaunCliRoot = Split-Path -Parent $PSScriptRoot
 $LeprechaunDataRoot = Join-Path $LeprechaunCliRoot "Data"
 # Same install root as Leprechaun-Install, FnExternalBootstrapShortcuts and the cache functions.
 $LeprechaunBinRoot = "C:\.leprechaun\Leprechaun.Cli\bin"
+# The base (upstream) Leprechaun.Cli every fork comes from; LazyPolyRepoExpress is its old name, which GitHub
+# still redirects, so older forks' upstream remotes may use it.
+$LeprechaunBaseRepo = "considera-core/Leprechaun.Cli"
+$LeprechaunBaseUrl = "https://github.com/$LeprechaunBaseRepo.git"
+$LeprechaunBaseBranch = "master"
+
+# Whether a remote url (https or ssh) is the base repo.
+function Test-LeprechaunBaseRemote([string] $Url)
+{
+    $Url -match '(?i)[/:]considera-core/(Leprechaun\.Cli|LazyPolyRepoExpress)(\.git)?/?$'
+}
 
 $script:LeprechaunLogName = "Leprechaun"
 function Set-LeprechaunLogName([string] $Name) { $script:LeprechaunLogName = $Name }
@@ -109,6 +121,23 @@ function Resolve-LeprechaunPath
     $path = $segments -join "\"
     if ($path -notmatch "^[A-Za-z]:") { $path = (Split-Path -Qualifier $LeprechaunCliRoot) + "\" + $path }
     $path
+}
+
+# The full path with every 8.3 short segment (ZACHAR~1.CHA) expanded, so it compares equal to the found paths.
+# Listing a parent with a segment as the filter returns its long name, since Windows matches short names too.
+function ConvertTo-LeprechaunLongPath([string] $Path)
+{
+    $full = [IO.Path]::GetFullPath($Path).TrimEnd("\")
+    if (-not (Test-Path -LiteralPath $full)) { return $full }
+    # Also normalizes casing (c:\tylerdev -> C:\TylerDev) to how the folders are actually named.
+    $root = [IO.Path]::GetPathRoot($full)
+    $long = $root.TrimEnd("\").ToUpperInvariant()
+    foreach ($segment in $full.Substring($root.Length).Split("\"))
+    {
+        $match = Get-ChildItem -LiteralPath ($long + "\") -Filter $segment -Force -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($match) { $long += "\" + $match.Name } else { $long += "\" + $segment }
+    }
+    $long
 }
 
 # REPOS

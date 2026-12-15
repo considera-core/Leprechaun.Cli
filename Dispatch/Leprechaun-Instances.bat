@@ -1,6 +1,6 @@
 :: Leprechaun-Instances
-:: leprechaun instances [--detailed] [--pick [<Number|Path>]] [--root <Path>] [--offline]
-:: -- Seeks the Leprechaun instances (clones and forks) on this machine and lists them; --pick reinstalls from one so every leprechaun command routes to it. See Leprechaun-Instances.ps1.
+:: leprechaun instances [view ^| active ^| pick [^<N^|P^|I^>] ^| upgrade-from-base [^<N^|P^|I^>]] [--detailed] [--into <Branch>] [--root <Path>] [--offline]
+:: -- Seeks the Leprechaun instances (clones and forks) on this machine and lists them (view, the default, or active); pick reinstalls from one so every leprechaun command routes to it; upgrade-from-base merges the base into a fork. See Leprechaun-Instances.ps1.
 
 @ECHO OFF
 SETLOCAL EnableExtensions

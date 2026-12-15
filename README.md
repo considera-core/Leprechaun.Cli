@@ -165,12 +165,37 @@ The CLI cannot move itself while it is running, so `--fix` asks first and then m
 
 ## 12. Instances
 
-The `instances` command looks for every Leprechaun instance on this machine: Leprechaun.Cli clones and forks, whatever their folder is called. For each one it lists the version, integrity status, and the number of organizations, suites and projects. It is the only command that searches for instances. Every other command runs from the active (`*`) instance, the one the bin forwarders in `C:\.leprechaun\Leprechaun.Cli\bin` route to.
+The `instances` command looks for every Leprechaun instance on this machine: Leprechaun.Cli clones and forks, whatever their folder is called. It prints each one as its own block with these fields:
+
+- `Identifier` is `Base.Leprechaun.Cli`, or `<Nickname>.Leprechaun.Cli` for a fork. The nickname is the repo name without `Leprechaun.Cli`, `LazyPolyRepoExpress` or `lpre`, so `Vanguard-LazyPolyRepoExpress` becomes `Vanguard.Leprechaun.Cli`.
+- `Type` is `BASE` for a clone of considera-core/Leprechaun.Cli and `FORK` for anything else.
+- `Active` is `YES` for the instance the bin forwarders in `C:\.leprechaun\Leprechaun.Cli\bin` route to, and `NO` otherwise.
+- Then its origin, branch, version and integrity status, and its number of organizations, suites and projects.
+
+It is the only command that searches for instances. Every other command runs from the active instance.
 
 ```powershell
-leprechaun instances
-leprechaun instances --detailed     # also counts internal and external modules and commands
-leprechaun instances --pick         # reinstall from an instance (asks which), making it the base
-leprechaun instances --pick 2       # or by number or path
-leprechaun instances --root D:\Src  # also search this folder
+leprechaun instances [<Op>] [--detailed] [--into <Branch>] [--root <Path>] [--offline]
+
+leprechaun instances                 # view (the default op): every instance
+leprechaun instances --detailed      # also counts internal and external modules and commands
+leprechaun instances active          # only the active instance, without searching (add --detailed for its details)
+leprechaun instances pick            # reinstall from an instance (asks which), making it the active one
+leprechaun instances pick 2          # or by number, path or identifier (Base.Leprechaun.Cli, or just Base)
+leprechaun instances --root D:\Src   # also search this folder
+leprechaun instances view --offline  # do not fetch before checking for incoming changes
 ```
+
+### Upgrading a fork from base
+
+The `upgrade-from-base [<N|P|I>]` op brings a fork up to date with base master, following the forking steps in section 1:
+
+- **Public fork** (a GitHub fork of the base): `gh repo sync` updates the fork's default branch on GitHub, then the local branch is fast forwarded. If the fork has diverged, the private steps below are used instead.
+- **Private fork** (an import): an `upstream` remote pointing at the base is added if missing, then fetched, and `upstream/master` is merged into the fork's default branch. You are asked before anything is pushed to origin.
+
+```powershell
+leprechaun instances upgrade-from-base 2                       # merge base master into fork 2's default branch
+leprechaun instances upgrade-from-base Vanguard --into v2-sync  # by identifier, into another branch
+```
+
+If the target branch isn't checked out, the merge runs in a temporary worktree, so your current checkout and its uncommitted changes are untouched. A merge that conflicts is aborted and leaves the branch unchanged; merge it yourself to resolve the conflicts. Without a number or path, it uses the only fork, or asks which one when there are several.

@@ -13,7 +13,7 @@
 :: ^| leprechaun version [--offline]
 :: ^| leprechaun tools ^<Powershell^|CommandPrompt^|Bash^> [--include <Tool[]>] [--exclude <Tool[]>] [--dry-run]
 :: ^| leprechaun integrity [--fix] [--update]
-:: ^| leprechaun instances [--detailed] [--pick [^<Number^|Path^>]] [--root <Path>] [--offline]
+:: ^| leprechaun instances [view ^| active ^| pick [^<N^|P^|I^>] ^| upgrade-from-base [^<N^|P^|I^>]] [--detailed] [--into <Branch>] [--root <Path>] [--offline]
 :: -- Params:
 :: --   Commands:
 :: --   ^| exec <OrgId> <SuiteId> <Module> <Action> <Flag[]> -a <Arg[]>
